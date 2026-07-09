@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getPipelineRunHour, setPipelineRunHour, getLastPipelineRun } from '@/lib/data'
 import { revalidatePath } from 'next/cache'
 import { Badge } from '@/components/ui/badge'

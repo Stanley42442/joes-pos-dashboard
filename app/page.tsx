@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getDaySummary, getLastPipelineRun } from '@/lib/data'
 import { ProfitCounter } from '@/components/profit-counter'
 import { formatNaira } from '@/lib/format'

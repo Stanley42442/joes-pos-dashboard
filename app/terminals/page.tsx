@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getTerminalSummaries } from '@/lib/data'
 import { formatNaira } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
