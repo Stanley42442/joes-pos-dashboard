@@ -199,7 +199,6 @@ export async function upsertAuthorizedSender(
   const email = senderEmail.trim().toLowerCase()
 
   if (!email) {
-    // Blank input = remove this provider's sender
     const { error } = await supabase
       .from('authorized_senders')
       .delete()
@@ -208,8 +207,6 @@ export async function upsertAuthorizedSender(
     return
   }
 
-  // Delete any existing row for this provider first (handles email changes cleanly
-  // since sender_email has a unique constraint)
   await supabase.from('authorized_senders').delete().eq('provider', provider)
 
   const { error } = await supabase
@@ -217,4 +214,64 @@ export async function upsertAuthorizedSender(
     .insert({ sender_email: email, provider, is_active: true })
 
   if (error) throw new Error(`upsertAuthorizedSender: ${error.message}`)
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Settings — provider rate configuration
+// Column names match provider_settings table exactly.
+// ─────────────────────────────────────────────────────────────────
+
+export interface ProviderSettings {
+  id: string
+  provider_name: string
+  // Withdrawals
+  withdrawal_customer_charge_per_tier: number
+  withdrawal_tier_step: number
+  withdrawal_provider_fee_percentage: number   // decimal e.g. 0.005 = 0.5%
+  withdrawal_provider_fee_flat: number         // cap; 0 = no cap
+  // Transfers
+  transfer_customer_charge: number
+  transfer_provider_fee: number
+  // Deposits
+  deposit_customer_charge: number
+  deposit_provider_fee: number
+  // VAS commissions (decimal, e.g. 0.005 = 0.5%)
+  airtime_commission_percentage: number
+  data_commission_percentage: number
+  electricity_commission_percentage: number
+  tv_commission_percentage: number
+  betting_commission_percentage: number
+  bills_commission_percentage: number
+  is_active: boolean
+  notes: string | null
+}
+
+export async function getAllProviderSettings(): Promise<ProviderSettings[]> {
+  const supabase = getSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('provider_settings')
+    .select('*')
+    .order('provider_name')
+
+  if (error) throw new Error(`getAllProviderSettings: ${error.message}`)
+  return (data ?? []) as ProviderSettings[]
+}
+
+/**
+ * Update rate columns for one provider.
+ * Only the columns passed in `updates` are changed.
+ */
+export async function updateProviderSettings(
+  providerName: string,
+  updates: Partial<Omit<ProviderSettings, 'id' | 'provider_name' | 'is_active' | 'notes'>>
+): Promise<void> {
+  const supabase = getSupabaseClient()
+
+  const { error } = await supabase
+    .from('provider_settings')
+    .update(updates)
+    .eq('provider_name', providerName)
+
+  if (error) throw new Error(`updateProviderSettings[${providerName}]: ${error.message}`)
 }
