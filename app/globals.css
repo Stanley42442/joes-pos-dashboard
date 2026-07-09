@@ -1,26 +1,101 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * JOE'S POS — Navy & Amber Theme
+ * Deep navy background, warm amber accent (naira-gold),
+ * tabular numbers for all financial figures.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background:          #0a0f1e;
+  --foreground:          #f4f6fb;
+  --card:                #111827;
+  --card-foreground:     #f4f6fb;
+  --popover:             #111827;
+  --popover-foreground:  #f4f6fb;
+  --primary:             #f5a623;
+  --primary-foreground:  #0a0f1e;
+  --secondary:           #1f2937;
+  --secondary-foreground:#f4f6fb;
+  --muted:               #1f2937;
+  --muted-foreground:    #6b7280;
+  --accent:              #f5a623;
+  --accent-foreground:   #0a0f1e;
+  --destructive:         #ef4444;
+  --destructive-foreground: #f4f6fb;
+  --success:             #10b981;
+  --border:              #1f2937;
+  --input:               #1f2937;
+  --ring:                #f5a623;
+  --radius:              0.75rem;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background:          var(--background);
+  --color-foreground:          var(--foreground);
+  --color-card:                var(--card);
+  --color-card-foreground:     var(--card-foreground);
+  --color-popover:             var(--popover);
+  --color-popover-foreground:  var(--popover-foreground);
+  --color-primary:             var(--primary);
+  --color-primary-foreground:  var(--primary-foreground);
+  --color-secondary:           var(--secondary);
+  --color-secondary-foreground:var(--secondary-foreground);
+  --color-muted:               var(--muted);
+  --color-muted-foreground:    var(--muted-foreground);
+  --color-accent:              var(--accent);
+  --color-accent-foreground:   var(--accent-foreground);
+  --color-destructive:         var(--destructive);
+  --color-success:             var(--success);
+  --color-border:              var(--border);
+  --color-input:               var(--input);
+  --color-ring:                var(--ring);
+  --font-sans:                 var(--font-geist-sans);
+  --font-mono:                 var(--font-geist-mono);
+  --radius-sm:                 calc(var(--radius) - 4px);
+  --radius-md:                 calc(var(--radius) - 2px);
+  --radius-lg:                 var(--radius);
+  --radius-xl:                 calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--border);
+  outline-color: color-mix(in srgb, var(--ring) 50%, transparent);
+}
+
+html {
+  background-color: var(--background);
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-feature-settings: "rlig" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular numbers everywhere money is displayed */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Amber left-border accent used on stat cards */
+.card-accent {
+  border-left: 3px solid var(--primary);
+}
+
+/* Scrollbar — keep it subtle on mobile */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 4px;
+}
+
+/* Bottom nav safe area on mobile */
+.pb-nav {
+  padding-bottom: calc(4rem + env(safe-area-inset-bottom));
 }
