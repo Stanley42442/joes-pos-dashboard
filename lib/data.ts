@@ -137,7 +137,7 @@ export async function getLastPipelineRun(): Promise<PipelineRun | null> {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Settings
+// Settings — run hour
 // ─────────────────────────────────────────────────────────────────
 
 export async function getPipelineRunHour(): Promise<number> {
@@ -161,4 +161,60 @@ export async function setPipelineRunHour(hour: number): Promise<void> {
     .eq('key', 'pipeline_run_hour')
 
   if (error) throw new Error(`setPipelineRunHour: ${error.message}`)
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Settings — authorized senders
+// ─────────────────────────────────────────────────────────────────
+
+export interface AuthorizedSender {
+  id: string
+  sender_email: string
+  provider: string | null
+  is_active: boolean
+}
+
+export async function getAuthorizedSenders(): Promise<AuthorizedSender[]> {
+  const supabase = getSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('authorized_senders')
+    .select('id, sender_email, provider, is_active')
+    .order('provider')
+
+  if (error) throw new Error(`getAuthorizedSenders: ${error.message}`)
+  return data ?? []
+}
+
+/**
+ * Upsert a sender email for a provider.
+ * If a row already exists for this provider, updates the email.
+ * If the email is blank, removes the sender for that provider.
+ */
+export async function upsertAuthorizedSender(
+  provider: string,
+  senderEmail: string
+): Promise<void> {
+  const supabase = getSupabaseClient()
+  const email = senderEmail.trim().toLowerCase()
+
+  if (!email) {
+    // Blank input = remove this provider's sender
+    const { error } = await supabase
+      .from('authorized_senders')
+      .delete()
+      .eq('provider', provider)
+    if (error) throw new Error(`removeAuthorizedSender: ${error.message}`)
+    return
+  }
+
+  // Delete any existing row for this provider first (handles email changes cleanly
+  // since sender_email has a unique constraint)
+  await supabase.from('authorized_senders').delete().eq('provider', provider)
+
+  const { error } = await supabase
+    .from('authorized_senders')
+    .insert({ sender_email: email, provider, is_active: true })
+
+  if (error) throw new Error(`upsertAuthorizedSender: ${error.message}`)
 }
