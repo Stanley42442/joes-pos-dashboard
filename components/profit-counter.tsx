@@ -3,16 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatNaira } from '@/lib/format'
 
-export { formatNaira }
-
 interface ProfitCounterProps {
-  value: number
+  value:    number
   duration?: number
 }
 
-export function ProfitCounter({ value, duration = 1400 }: ProfitCounterProps) {
-  const [display, setDisplay] = useState(0)
-  const frameRef = useRef<number | null>(null)
+export function ProfitCounter({ value, duration = 1600 }: ProfitCounterProps) {
+  const [display, setDisplay]  = useState(0)
+  const frameRef               = useRef<number | null>(null)
 
   useEffect(() => {
     if (value === 0) { setDisplay(0); return }
@@ -22,7 +20,8 @@ export function ProfitCounter({ value, duration = 1400 }: ProfitCounterProps) {
     function tick(now: number) {
       const elapsed  = now - start
       const progress = Math.min(elapsed / duration, 1)
-      const eased    = 1 - Math.pow(1 - progress, 3)
+      // Quartic ease-out: starts fast, decelerates dramatically at the end
+      const eased = 1 - Math.pow(1 - progress, 4)
       setDisplay(eased * value)
 
       if (progress < 1) {

@@ -3,190 +3,169 @@ export const dynamic = 'force-dynamic'
 import { getDaySummary, getLastPipelineRun } from '@/lib/data'
 import { ProfitCounter } from '@/components/profit-counter'
 import { formatNaira } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import {
-  TrendingUp, Activity, ArrowUpDown,
-  CheckCircle2, XCircle, Clock
-} from 'lucide-react'
+import { CheckCircle2, XCircle, Clock, Zap } from 'lucide-react'
 
-function today() {
+function todayLabel() {
   return new Date().toLocaleDateString('en-NG', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
   })
 }
 
-function PipelineStatusBadge({
-  status,
-  triggeredAt,
-}: {
-  status: string
-  triggeredAt: string
-}) {
+function SyncBadge({ status, triggeredAt }: { status: string; triggeredAt: string }) {
   const time = new Date(triggeredAt).toLocaleTimeString('en-NG', {
     hour: '2-digit',
     minute: '2-digit',
   })
-
   if (status === 'success') {
     return (
-      <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--success)' }}>
-        <CheckCircle2 size={13} />
-        Last sync {time}
+      <span className="flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--success)' }}>
+        <CheckCircle2 size={11} />
+        {time}
       </span>
     )
   }
   if (status === 'failed' || status === 'timeout') {
     return (
-      <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--destructive)' }}>
-        <XCircle size={13} />
-        Sync failed at {time}
+      <span className="flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--destructive)' }}>
+        <XCircle size={11} />
+        Failed
       </span>
     )
   }
   return (
-    <span
-      className="flex items-center gap-1.5 text-xs"
-      style={{ color: 'var(--muted-foreground)' }}
-    >
-      <Clock size={13} />
-      No sync yet today
+    <span className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
+      <Clock size={11} />
+      No sync
     </span>
   )
 }
 
 export default async function HomePage() {
-  const [summary, lastRun] = await Promise.all([
-    getDaySummary(),
-    getLastPipelineRun(),
-  ])
-
-  const statCards = [
-    {
-      label: 'Volume',
-      value: formatNaira(summary.total_volume),
-      icon: ArrowUpDown,
-    },
-    {
-      label: 'Transactions',
-      value: summary.transaction_count.toLocaleString(),
-      icon: Activity,
-    },
-    {
-      label: 'Revenue',
-      // Revenue ≈ profit + provider fees — shown separately on terminals page
-      value: formatNaira(summary.total_profit),
-      icon: TrendingUp,
-    },
-  ]
+  const [summary, lastRun] = await Promise.all([getDaySummary(), getLastPipelineRun()])
 
   return (
     <div className="flex flex-col min-h-screen px-4 pt-10 pb-4">
 
-      {/* ── Header ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-1">
+      {/* ── Top bar ───────────────────────────────────────── */}
+      <div className="flex items-center justify-between mb-8">
         <span
-          className="text-xs font-semibold tracking-widest uppercase"
+          className="text-xs font-bold tracking-[0.18em] uppercase"
           style={{ color: 'var(--primary)' }}
         >
           JOE&apos;S POS
         </span>
         {lastRun && (
-          <PipelineStatusBadge
-            status={lastRun.status}
-            triggeredAt={lastRun.triggered_at}
-          />
+          <SyncBadge status={lastRun.status} triggeredAt={lastRun.triggered_at} />
         )}
       </div>
 
-      <p className="text-xs mb-8" style={{ color: 'var(--muted-foreground)' }}>
-        {today()}
-      </p>
-
-      {/* ── Profit hero ──────────────────────────────────────── */}
+      {/* ── Profit hero ───────────────────────────────────── */}
       <div
-        className="rounded-xl p-5 mb-6 card-accent"
+        className="rounded-2xl p-6 mb-5 flex flex-col items-center text-center card-hero card-raised"
         style={{ background: 'var(--card)' }}
       >
-        <p className="text-xs font-medium mb-2" style={{ color: 'var(--muted-foreground)' }}>
+        <p
+          className="text-[10px] font-semibold tracking-[0.22em] uppercase mb-2"
+          style={{ color: 'var(--muted-foreground)' }}
+        >
           Today&apos;s Profit
         </p>
-        <p
-          className="text-4xl font-bold tracking-tight leading-none"
-          style={{ color: 'var(--primary)' }}
+
+        {/* HERO NUMBER — Barlow Condensed 800, amber glow */}
+        <div
+          className="glow tabular leading-none"
+          style={{
+            fontFamily:  'var(--font-headline)',
+            fontWeight:  800,
+            fontSize:    'clamp(3.4rem, 14vw, 5.2rem)',
+            color:       'var(--primary)',
+            letterSpacing: '-0.01em',
+          }}
         >
           <ProfitCounter value={summary.total_profit} />
+        </div>
+
+        <p className="mt-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>
+          {todayLabel()}
         </p>
+
         {summary.transaction_count === 0 && (
-          <p className="mt-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-            No transactions processed yet today.
+          <p
+            className="mt-3 text-[11px] px-4 py-2 rounded-lg"
+            style={{ color: 'var(--muted-foreground)', background: 'var(--secondary)' }}
+          >
+            Waiting for today&apos;s settlements…
           </p>
         )}
       </div>
 
-      {/* ── Stat cards row ───────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-3 mb-8">
-        {statCards.map(({ label, value, icon: Icon }) => (
+      {/* ── Stat chips ────────────────────────────────────── */}
+      <div className="grid grid-cols-3 gap-2.5 mb-5">
+        {[
+          { label: 'Volume',  value: formatNaira(summary.total_volume) },
+          { label: 'Txns',    value: summary.transaction_count.toString() },
+          { label: 'Profit',  value: formatNaira(summary.total_profit), highlight: true },
+        ].map(({ label, value, highlight }) => (
           <div
             key={label}
-            className="rounded-xl p-3 flex flex-col gap-2"
-            style={{ background: 'var(--card)' }}
+            className="rounded-xl p-3 flex flex-col gap-1 card-raised"
+            style={{
+              background: highlight ? 'var(--primary-dim)' : 'var(--card)',
+              border:     highlight ? '1px solid var(--primary-border)' : '1px solid var(--border)',
+            }}
           >
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ background: 'var(--secondary)' }}
+            <p
+              className="text-[9px] font-semibold uppercase tracking-widest"
+              style={{ color: highlight ? 'var(--primary)' : 'var(--muted-foreground)' }}
             >
-              <Icon size={14} style={{ color: 'var(--primary)' }} />
-            </div>
-            <div>
-              <p className="text-[10px] font-medium mb-0.5" style={{ color: 'var(--muted-foreground)' }}>
-                {label}
-              </p>
-              <p className="text-sm font-bold tabular leading-tight" style={{ color: 'var(--foreground)' }}>
-                {value}
-              </p>
-            </div>
+              {label}
+            </p>
+            <p
+              className="text-xs font-bold tabular leading-tight"
+              style={{ color: highlight ? 'var(--primary)' : 'var(--foreground)' }}
+            >
+              {value}
+            </p>
           </div>
         ))}
       </div>
 
-      {/* ── Pipeline info ────────────────────────────────────── */}
+      {/* ── Pipeline status card ──────────────────────────── */}
       {lastRun && (
         <div
-          className="rounded-xl p-4"
-          style={{ background: 'var(--card)' }}
+          className="rounded-xl px-4 py-3 flex items-center justify-between card-raised"
+          style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
         >
-          <p className="text-xs font-semibold mb-3" style={{ color: 'var(--muted-foreground)' }}>
-            Last Pipeline Run
-          </p>
-          <div className="flex items-center justify-between">
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-                {lastRun.result?.emails_processed ?? 0} email(s) processed
-              </span>
-              <span className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                {lastRun.result?.transactions_saved ?? 0} transactions saved
-              </span>
-            </div>
-            <Badge
-              variant={lastRun.status === 'success' ? 'default' : 'destructive'}
-              className="capitalize text-xs"
-              style={
-                lastRun.status === 'success'
-                  ? { background: 'var(--success)', color: '#fff' }
-                  : {}
-              }
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ background: 'var(--secondary)' }}
             >
-              {lastRun.status}
-            </Badge>
+              <Zap size={13} style={{ color: 'var(--primary)' }} />
+            </div>
+            <div>
+              <p className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>
+                Last pipeline run
+              </p>
+              <p className="text-[10px] mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
+                {lastRun.result?.emails_processed ?? 0} email(s) ·{' '}
+                {lastRun.result?.transactions_saved ?? 0} txns saved
+              </p>
+            </div>
           </div>
-          {lastRun.result?.errors && lastRun.result.errors.length > 0 && (
-            <p className="mt-2 text-xs" style={{ color: 'var(--destructive)' }}>
-              {lastRun.result.errors[0]}
-            </p>
-          )}
+
+          <span
+            className="text-[10px] font-semibold px-2.5 py-1 rounded-full capitalize"
+            style={
+              lastRun.status === 'success'
+                ? { background: 'rgba(34,197,94,0.12)', color: 'var(--success)' }
+                : { background: 'rgba(239,68,68,0.12)', color: 'var(--destructive)' }
+            }
+          >
+            {lastRun.status}
+          </span>
         </div>
       )}
     </div>

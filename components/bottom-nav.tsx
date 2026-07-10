@@ -5,10 +5,10 @@ import { usePathname } from 'next/navigation'
 import { LayoutDashboard, Monitor, Clock, Settings } from 'lucide-react'
 
 const tabs = [
-  { href: '/',           label: 'Home',      icon: LayoutDashboard },
-  { href: '/terminals',  label: 'Terminals', icon: Monitor },
-  { href: '/history',    label: 'History',   icon: Clock },
-  { href: '/settings',   label: 'Settings',  icon: Settings },
+  { href: '/',          label: 'Home',      Icon: LayoutDashboard },
+  { href: '/terminals', label: 'Terminals', Icon: Monitor         },
+  { href: '/history',   label: 'History',   Icon: Clock           },
+  { href: '/settings',  label: 'Settings',  Icon: Settings        },
 ]
 
 export function BottomNav() {
@@ -16,25 +16,49 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t"
+      className="fixed bottom-0 left-0 right-0 z-50"
       style={{
-        background: 'var(--card)',
-        borderColor: 'var(--border)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        background:           'rgba(7, 8, 10, 0.88)',
+        backdropFilter:       'blur(24px)',
+        WebkitBackdropFilter: 'blur(24px)',
+        borderTop:            '1px solid var(--border)',
+        paddingBottom:        'env(safe-area-inset-bottom)',
       }}
     >
-      <ul className="flex h-16 items-stretch">
-        {tabs.map(({ href, label, icon: Icon }) => {
+      <ul className="flex h-[4.25rem] items-stretch">
+        {tabs.map(({ href, label, Icon }) => {
           const active = pathname === href
           return (
-            <li key={href} className="flex-1">
+            <li key={href} className="flex-1 relative">
+              {/* Amber pip above active icon */}
+              {active && (
+                <span
+                  className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full"
+                  style={{
+                    width:      '28px',
+                    height:     '2px',
+                    background: 'var(--primary)',
+                    boxShadow:  '0 0 8px rgba(245,158,11,0.6)',
+                  }}
+                />
+              )}
+
               <Link
                 href={href}
-                className="flex h-full flex-col items-center justify-center gap-1 transition-colors"
-                style={{ color: active ? 'var(--primary)' : 'var(--muted-foreground)' }}
+                className="flex h-full flex-col items-center justify-center gap-1 select-none"
+                style={{
+                  color:      active ? 'var(--primary)' : 'var(--muted-foreground)',
+                  transition: 'color 150ms ease',
+                }}
               >
-                <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
-                <span className="text-[10px] font-medium tracking-wide">
+                <Icon
+                  size={20}
+                  strokeWidth={active ? 2.5 : 1.8}
+                />
+                <span
+                  className="text-[10px] font-medium tracking-wide"
+                  style={{ opacity: active ? 1 : 0.7 }}
+                >
                   {label}
                 </span>
               </Link>
