@@ -22,9 +22,31 @@ export const viewport: Viewport = {
   themeColor: '#07080A',
 }
 
+/**
+ * Inline script injected into <head> before any CSS or JS loads.
+ * Reads the saved theme from localStorage and applies the class to <html>
+ * immediately, preventing a flash of wrong theme on first paint.
+ */
+const themeScript = `
+(function() {
+  try {
+    var t = localStorage.getItem('joes-pos-theme');
+    if (t === 'light') {
+      document.documentElement.classList.add('light');
+    }
+  } catch(e) {}
+})();
+`
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${barlow.variable}`}>
+    // suppressHydrationWarning because the inline script mutates className
+    // before React hydrates, so the server/client HTML will differ by design.
+    <html lang="en" className={`${GeistSans.variable} ${barlow.variable}`} suppressHydrationWarning>
+      <head>
+        {/* No-flash theme init — must run synchronously before paint */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-screen font-sans antialiased">
         <main className="pb-nav">{children}</main>
         <BottomNav />

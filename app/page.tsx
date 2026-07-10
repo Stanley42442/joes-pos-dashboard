@@ -3,6 +3,8 @@ export const revalidate = 30
 
 import { getDaySummary, getLastPipelineRun } from '@/lib/data'
 import { ProfitCounter } from '@/components/profit-counter'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { SyncButton } from '@/components/sync-button'
 import { formatNaira } from '@/lib/format'
 import { CheckCircle2, XCircle, Clock, Zap } from 'lucide-react'
 
@@ -57,9 +59,15 @@ export default async function HomePage() {
         >
           JOE&apos;S POS
         </span>
-        {lastRun && (
-          <SyncBadge status={lastRun.status} triggeredAt={lastRun.triggered_at} />
-        )}
+
+        {/* Right side: last-sync badge + manual sync + theme toggle */}
+        <div className="flex items-center gap-2">
+          {lastRun && (
+            <SyncBadge status={lastRun.status} triggeredAt={lastRun.triggered_at} />
+          )}
+          <SyncButton />
+          <ThemeToggle />
+        </div>
       </div>
 
       {/* ── Profit hero ───────────────────────────────────── */}
@@ -74,14 +82,13 @@ export default async function HomePage() {
           Today&apos;s Profit
         </p>
 
-        {/* HERO NUMBER — Barlow Condensed 800, amber glow */}
         <div
           className="glow tabular leading-none"
           style={{
-            fontFamily:  'var(--font-headline)',
-            fontWeight:  800,
-            fontSize:    'clamp(3.4rem, 14vw, 5.2rem)',
-            color:       'var(--primary)',
+            fontFamily:    'var(--font-headline)',
+            fontWeight:    800,
+            fontSize:      'clamp(3.4rem, 14vw, 5.2rem)',
+            color:         'var(--primary)',
             letterSpacing: '-0.01em',
           }}
         >

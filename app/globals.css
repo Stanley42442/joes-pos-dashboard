@@ -6,40 +6,60 @@
 /*
  * JOE'S POS — Lagos Gold Theme
  * Near-black backgrounds, amber gold accent, Barlow Condensed display numbers.
+ * Light mode: warm cream surfaces with the same amber brand.
  */
+
+/* ── DARK (default) ──────────────────────────────────────────────── */
 :root {
-  /* ── Surfaces ─────────────────────────────────────────────── */
   --background:           #07080A;
   --card:                 #0C0E11;
   --secondary:            #13171E;
   --muted:                #13171E;
-
-  /* ── Text ────────────────────────────────────────────────── */
   --foreground:           #EEEEF0;
   --card-foreground:      #EEEEF0;
   --popover-foreground:   #EEEEF0;
   --secondary-foreground: #EEEEF0;
   --muted-foreground:     #52596A;
-
-  /* ── Brand ───────────────────────────────────────────────── */
   --primary:              #F59E0B;
   --primary-foreground:   #07080A;
   --primary-dim:          rgba(245, 158, 11, 0.10);
   --primary-border:       rgba(245, 158, 11, 0.18);
-
-  /* ── Semantic ────────────────────────────────────────────── */
   --accent:               #F59E0B;
   --accent-foreground:    #07080A;
   --destructive:          #EF4444;
   --destructive-foreground: #EEEEF0;
   --success:              #22C55E;
   --popover:              #0C0E11;
-
-  /* ── Borders / Input ─────────────────────────────────────── */
   --border:               #1B1F27;
   --input:                #13171E;
   --ring:                 #F59E0B;
   --radius:               0.75rem;
+}
+
+/* ── LIGHT ───────────────────────────────────────────────────────── */
+.light {
+  --background:           #F5F1EA;
+  --card:                 #FEFCF8;
+  --secondary:            #EDE8DF;
+  --muted:                #EDE8DF;
+  --foreground:           #1A1610;
+  --card-foreground:      #1A1610;
+  --popover-foreground:   #1A1610;
+  --secondary-foreground: #1A1610;
+  --muted-foreground:     #7A7060;
+  --primary:              #D97706;
+  --primary-foreground:   #FFFFFF;
+  --primary-dim:          rgba(217, 119, 6, 0.10);
+  --primary-border:       rgba(217, 119, 6, 0.22);
+  --accent:               #D97706;
+  --accent-foreground:    #FFFFFF;
+  --destructive:          #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --success:              #16A34A;
+  --popover:              #FEFCF8;
+  --border:               #DDD8CE;
+  --input:                #EDE8DF;
+  --ring:                 #D97706;
 }
 
 @theme inline {
@@ -62,7 +82,6 @@
   --color-border:               var(--border);
   --color-input:                var(--input);
   --color-ring:                 var(--ring);
-  /* Display font — Barlow Condensed via next/font */
   --font-headline:              var(--font-headline);
   --font-sans:                  var(--font-geist-sans);
   --font-mono:                  var(--font-geist-mono);
@@ -72,7 +91,7 @@
   --radius-xl:                  calc(var(--radius) + 4px);
 }
 
-/* ── Base resets ─────────────────────────────────────────────── */
+/* ── Base ────────────────────────────────────────────────────────── */
 * {
   border-color: var(--border);
   outline-color: color-mix(in srgb, var(--ring) 50%, transparent);
@@ -87,16 +106,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── Tabular numbers for all financial figures ───────────────── */
+/* ── Tabular numbers ─────────────────────────────────────────────── */
 .tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
 
-/*
- * .glow — amber halo for the hero profit number.
- * Multi-layer: wide soft halo + tight bright core.
- */
+/* ── Amber glow (hero profit number) ─────────────────────────────── */
 .glow {
   text-shadow:
     0 0 80px rgba(245, 158, 11, 0.50),
@@ -104,19 +120,29 @@ body {
     0 0 8px  rgba(245, 158, 11, 0.20);
 }
 
-/* .card-raised — subtle top-edge highlight gives cards depth on near-black bg */
+.light .glow {
+  text-shadow:
+    0 0 40px rgba(217, 119, 6, 0.28),
+    0 0 15px rgba(217, 119, 6, 0.16),
+    0 0 4px  rgba(217, 119, 6, 0.08);
+}
+
+/* ── Card depth ──────────────────────────────────────────────────── */
 .card-raised {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
     0 1px 4px rgba(0, 0, 0, 0.50);
 }
 
-/* Amber left-border accent (kept for backwards compat) */
-.card-accent {
-  border-left: 3px solid var(--primary);
+.light .card-raised {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    0 1px 3px rgba(0, 0, 0, 0.07),
+    0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-/* Profit hero card — amber border glow */
+.card-accent { border-left: 3px solid var(--primary); }
+
 .card-hero {
   border: 1px solid var(--primary-border);
   box-shadow:
@@ -124,29 +150,39 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-/* ── <details> polish (settings page accordions) ─────────────── */
-details summary::-webkit-details-marker { display: none; }
-details summary { list-style: none; }
-details[open] summary .details-chevron { transform: rotate(180deg); }
-
-/* ── Scrollbar ───────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 3px; height: 3px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
+.light .card-hero {
+  box-shadow:
+    0 0 24px rgba(217, 119, 6, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.90);
 }
 
-/* ── Bottom nav safe area ────────────────────────────────────── */
+/* ── Details / accordion ─────────────────────────────────────────── */
+details summary::-webkit-details-marker { display: none; }
+details summary { list-style: none; }
+
+/*
+ * CRITICAL: Use .details-chevron class, NOT span:last-child.
+ * span:last-child matches any span that's the last child in its
+ * container — including provider label spans — causing them to
+ * flip upside-down when the <details> is open.
+ */
+details[open] summary .details-chevron { transform: rotate(180deg); }
+.details-chevron {
+  transition: transform 200ms ease;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── Bottom nav safe area ────────────────────────────────────────── */
 .pb-nav {
   padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
 }
 
-/* ── Micro-interactions ──────────────────────────────────────── */
-.press {
-  transition: transform 120ms ease, opacity 120ms ease;
-}
-.press:active {
-  transform: scale(0.97);
-  opacity: 0.85;
-}
+/* ── Micro-interactions ──────────────────────────────────────────── */
+.press { transition: transform 120ms ease, opacity 120ms ease; }
+.press:active { transform: scale(0.97); opacity: 0.85; }
