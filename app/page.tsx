@@ -1,4 +1,5 @@
-export const dynamic = 'force-dynamic'
+// Revalidate every 30 s — fresh enough for a profit dashboard, fast enough to prefetch
+export const revalidate = 30
 
 import { getDaySummary, getLastPipelineRun } from '@/lib/data'
 import { ProfitCounter } from '@/components/profit-counter'
@@ -15,7 +16,7 @@ function todayLabel() {
 
 function SyncBadge({ status, triggeredAt }: { status: string; triggeredAt: string }) {
   const time = new Date(triggeredAt).toLocaleTimeString('en-NG', {
-    hour: '2-digit',
+    hour:   '2-digit',
     minute: '2-digit',
   })
   if (status === 'success') {

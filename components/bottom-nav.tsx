@@ -43,8 +43,10 @@ export function BottomNav() {
                 />
               )}
 
+              {/* prefetch={true} eagerly fetches RSC payloads for all nav tabs on mount */}
               <Link
                 href={href}
+                prefetch={true}
                 className="flex h-full flex-col items-center justify-center gap-1 select-none"
                 style={{
                   color:      active ? 'var(--primary)' : 'var(--muted-foreground)',
