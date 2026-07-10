@@ -127,7 +127,7 @@ body {
 /* ── <details> polish (settings page accordions) ─────────────── */
 details summary::-webkit-details-marker { display: none; }
 details summary { list-style: none; }
-details[open] summary span:last-child { transform: rotate(180deg); }
+details[open] summary .details-chevron { transform: rotate(180deg); }
 
 /* ── Scrollbar ───────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 3px; height: 3px; }

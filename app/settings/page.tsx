@@ -313,8 +313,8 @@ function ProviderRateCard({
         </div>
         {/* This span is targeted by globals.css details[open] rule to rotate */}
         <span
-          className="transition-transform duration-200"
-          style={{ display: 'inline-flex' }}
+          className="details-chevron"
+          style={{ display: 'inline-flex', transition: 'transform 200ms' }}
         >
           <ChevronDown size={15} style={{ color: 'var(--muted-foreground)' }} />
         </span>
@@ -479,7 +479,7 @@ export default async function SettingsPage() {
   const settingsByProvider  = Object.fromEntries(allProviderSettings.map(s => [s.provider_name, s]))
 
   // Build Moniepoint webhook URL from env
-  const supabaseUrl   = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+  const supabaseUrl   = process.env.SUPABASE_URL ?? ''
   const monWebhookUrl = supabaseUrl
     ? `${supabaseUrl}/functions/v1/moniepoint-webhook`
     : null
