@@ -5,34 +5,36 @@ function toNum(v: unknown): number {
   return Number(v) || 0
 }
 
-function dateRangeForPeriod(period: string): { start: string; end: string; label: string } {
-  // All dates in Nigeria time (UTC+1). We compute them relative to "now" in WAT.
-  const nowUtc   = new Date()
-  const nowWat   = new Date(nowUtc.getTime() + 60 * 60 * 1000) // UTC+1
-  const todayStr = nowWat.toISOString().split('T')[0]           // YYYY-MM-DD
-
+function dateRangeForPeriod(
+  period: string,
+  anchor: string   // YYYY-MM-DD; the "start" of the period being viewed
+): { start: string; end: string } {
   if (period === 'week') {
-    // Monday of the current ISO week
-    const day      = nowWat.getDay()                           // 0=Sun … 6=Sat
-    const diffToMon = (day === 0 ? -6 : 1 - day)             // days back to Monday
-    const mon      = new Date(nowWat)
-    mon.setDate(nowWat.getDate() + diffToMon)
-    const start = mon.toISOString().split('T')[0]
-    return { start, end: todayStr, label: 'This Week' }
+    // anchor = Monday; end = Sunday (+6 days)
+    const d = new Date(anchor + 'T12:00:00Z')
+    d.setUTCDate(d.getUTCDate() + 6)
+    return { start: anchor, end: d.toISOString().split('T')[0] }
   }
 
   if (period === 'month') {
-    const start = `${todayStr.slice(0, 7)}-01`               // YYYY-MM-01
-    return { start, end: todayStr, label: 'This Month' }
+    // anchor = YYYY-MM-01; end = last day of that month
+    const [y, m] = anchor.split('-').map(Number)
+    const lastDay = new Date(y, m, 0).getDate()   // day 0 of next month = last of this
+    const end = `${String(y).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`
+    return { start: anchor, end }
   }
 
-  // Default: day
-  return { start: todayStr, end: todayStr, label: 'Today' }
+  // day
+  return { start: anchor, end: anchor }
 }
 
 export async function GET(req: NextRequest) {
   const period = req.nextUrl.searchParams.get('period') ?? 'day'
-  const { start, end, label } = dateRangeForPeriod(period)
+  const anchor = req.nextUrl.searchParams.get('anchor') ?? new Date(
+    Date.now() + 60 * 60 * 1000   // UTC+1 fallback
+  ).toISOString().split('T')[0]
+
+  const { start, end } = dateRangeForPeriod(period, anchor)
 
   const supabase = getSupabaseClient()
 
@@ -55,5 +57,13 @@ export async function GET(req: NextRequest) {
     { total_profit: 0, total_volume: 0, transaction_count: 0 }
   )
 
-  return NextResponse.json({ ...summary, period, label, start, end })
+  return NextResponse.json(
+    { ...summary, period, anchor, start, end },
+    {
+      headers: {
+        // Cache for 30 s — home page revalidates on the same cadence
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+      },
+    }
+  )
 }
