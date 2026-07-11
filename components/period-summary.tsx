@@ -69,8 +69,8 @@ function subtitleFor(period: Period, anchor: string): string {
     const end = shiftDay(anchor, 6)
     return `${fmt(anchor, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short' })}`
   }
-  // month: anchor = YYYY-MM-01
-  return fmt(anchor + '-01', { month: 'long', year: 'numeric' })
+  // month: anchor is already YYYY-MM-01
+  return fmt(anchor, { month: 'long', year: 'numeric' })
 }
 
 function labelFor(period: Period): string {
