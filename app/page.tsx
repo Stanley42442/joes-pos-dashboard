@@ -1,20 +1,11 @@
 // Revalidate every 30 s — fresh enough for a profit dashboard, fast enough to prefetch
 export const revalidate = 30
 
-import { getDaySummary, getLastPipelineRun } from '@/lib/data'
-import { ProfitCounter } from '@/components/profit-counter'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { SyncButton } from '@/components/sync-button'
-import { formatNaira } from '@/lib/format'
+import { getLastPipelineRun } from '@/lib/data'
+import { PeriodSummary }      from '@/components/period-summary'
+import { ThemeToggle }        from '@/components/theme-toggle'
+import { SyncButton }         from '@/components/sync-button'
 import { CheckCircle2, XCircle, Clock, Zap } from 'lucide-react'
-
-function todayLabel() {
-  return new Date().toLocaleDateString('en-NG', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
-}
 
 function SyncBadge({ status, triggeredAt }: { status: string; triggeredAt: string }) {
   const time = new Date(triggeredAt).toLocaleTimeString('en-NG', {
@@ -46,7 +37,7 @@ function SyncBadge({ status, triggeredAt }: { status: string; triggeredAt: strin
 }
 
 export default async function HomePage() {
-  const [summary, lastRun] = await Promise.all([getDaySummary(), getLastPipelineRun()])
+  const lastRun = await getLastPipelineRun()
 
   return (
     <div className="flex flex-col min-h-screen px-4 pt-10 pb-4">
@@ -60,7 +51,6 @@ export default async function HomePage() {
           JOE&apos;S POS
         </span>
 
-        {/* Right side: last-sync badge + manual sync + theme toggle */}
         <div className="flex items-center gap-2">
           {lastRun && (
             <SyncBadge status={lastRun.status} triggeredAt={lastRun.triggered_at} />
@@ -70,75 +60,8 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* ── Profit hero ───────────────────────────────────── */}
-      <div
-        className="rounded-2xl p-6 mb-5 flex flex-col items-center text-center card-hero card-raised"
-        style={{ background: 'var(--card)' }}
-      >
-        <p
-          className="text-[10px] font-semibold tracking-[0.22em] uppercase mb-2"
-          style={{ color: 'var(--muted-foreground)' }}
-        >
-          Today&apos;s Profit
-        </p>
-
-        <div
-          className="glow tabular leading-none"
-          style={{
-            fontFamily:    'var(--font-headline)',
-            fontWeight:    800,
-            fontSize:      'clamp(3.4rem, 14vw, 5.2rem)',
-            color:         'var(--primary)',
-            letterSpacing: '-0.01em',
-          }}
-        >
-          <ProfitCounter value={summary.total_profit} />
-        </div>
-
-        <p className="mt-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-          {todayLabel()}
-        </p>
-
-        {summary.transaction_count === 0 && (
-          <p
-            className="mt-3 text-[11px] px-4 py-2 rounded-lg"
-            style={{ color: 'var(--muted-foreground)', background: 'var(--secondary)' }}
-          >
-            Waiting for today&apos;s settlements…
-          </p>
-        )}
-      </div>
-
-      {/* ── Stat chips ────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-2.5 mb-5">
-        {[
-          { label: 'Volume',  value: formatNaira(summary.total_volume) },
-          { label: 'Txns',    value: summary.transaction_count.toString() },
-          { label: 'Profit',  value: formatNaira(summary.total_profit), highlight: true },
-        ].map(({ label, value, highlight }) => (
-          <div
-            key={label}
-            className="rounded-xl p-3 flex flex-col gap-1 card-raised"
-            style={{
-              background: highlight ? 'var(--primary-dim)' : 'var(--card)',
-              border:     highlight ? '1px solid var(--primary-border)' : '1px solid var(--border)',
-            }}
-          >
-            <p
-              className="text-[9px] font-semibold uppercase tracking-widest"
-              style={{ color: highlight ? 'var(--primary)' : 'var(--muted-foreground)' }}
-            >
-              {label}
-            </p>
-            <p
-              className="text-xs font-bold tabular leading-tight"
-              style={{ color: highlight ? 'var(--primary)' : 'var(--foreground)' }}
-            >
-              {value}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* ── Period tabs + hero + stat chips (client) ──────── */}
+      <PeriodSummary />
 
       {/* ── Pipeline status card ──────────────────────────── */}
       {lastRun && (
