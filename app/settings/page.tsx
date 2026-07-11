@@ -17,8 +17,9 @@ import { Separator } from '@/components/ui/separator'
 import { CopyButton } from '@/components/copy-button'
 import {
   Clock, RefreshCw, Info, Mail, CheckCircle2,
-  AlertCircle, Percent, Zap, ChevronDown,
+  AlertCircle, Zap,
 } from 'lucide-react'
+import { ProviderRateCard } from './provider-rate-card'
 
 // ─── Constants ────────────────────────────────────────────────────
 
@@ -78,18 +79,44 @@ function parsePercent(fd: FormData, key: string): number {
   return isNaN(raw) ? 0 : Math.max(0, raw) / 100
 }
 
+function parseFeeType(fd: FormData, key: string, fallback: 'flat' | 'tiered'): 'flat' | 'tiered' {
+  const v = fd.get(key)
+  return v === 'flat' || v === 'tiered' ? v : fallback
+}
+
 async function saveProviderRates(formData: FormData) {
   'use server'
   const provider = formData.get('provider') as string
   await updateProviderSettings(provider, {
+    // ── Fee type selectors ────────────────────────────────────
+    withdrawal_fee_type:  parseFeeType(formData, 'withdrawal_fee_type', 'tiered'),
+    transfer_fee_type:    parseFeeType(formData, 'transfer_fee_type',   'flat'),
+    deposit_fee_type:     parseFeeType(formData, 'deposit_fee_type',    'flat'),
+    // ── Withdrawals — tiered ──────────────────────────────────
     withdrawal_customer_charge_per_tier: parseCurrency(formData, 'withdrawal_customer_charge_per_tier'),
     withdrawal_tier_step:                parseCurrency(formData, 'withdrawal_tier_step'),
     withdrawal_provider_fee_percentage:  parsePercent(formData,  'withdrawal_provider_fee_percentage'),
     withdrawal_provider_fee_flat:        parseCurrency(formData, 'withdrawal_provider_fee_flat'),
+    // ── Withdrawals — flat ────────────────────────────────────
+    withdrawal_customer_charge:          parseCurrency(formData, 'withdrawal_customer_charge'),
+    withdrawal_provider_fee:             parseCurrency(formData, 'withdrawal_provider_fee'),
+    // ── Transfers — flat ──────────────────────────────────────
     transfer_customer_charge:            parseCurrency(formData, 'transfer_customer_charge'),
     transfer_provider_fee:               parseCurrency(formData, 'transfer_provider_fee'),
+    // ── Transfers — tiered ────────────────────────────────────
+    transfer_customer_charge_per_tier:   parseCurrency(formData, 'transfer_customer_charge_per_tier'),
+    transfer_tier_step:                  parseCurrency(formData, 'transfer_tier_step'),
+    transfer_provider_fee_percentage:    parsePercent(formData,  'transfer_provider_fee_percentage'),
+    transfer_provider_fee_flat:          parseCurrency(formData, 'transfer_provider_fee_flat'),
+    // ── Deposits — flat ───────────────────────────────────────
     deposit_customer_charge:             parseCurrency(formData, 'deposit_customer_charge'),
     deposit_provider_fee:                parseCurrency(formData, 'deposit_provider_fee'),
+    // ── Deposits — tiered ─────────────────────────────────────
+    deposit_customer_charge_per_tier:    parseCurrency(formData, 'deposit_customer_charge_per_tier'),
+    deposit_tier_step:                   parseCurrency(formData, 'deposit_tier_step'),
+    deposit_provider_fee_percentage:     parsePercent(formData,  'deposit_provider_fee_percentage'),
+    deposit_provider_fee_flat:           parseCurrency(formData, 'deposit_provider_fee_flat'),
+    // ── VAS ───────────────────────────────────────────────────
     airtime_commission_percentage:       parsePercent(formData, 'airtime_commission_percentage'),
     data_commission_percentage:          parsePercent(formData, 'data_commission_percentage'),
     electricity_commission_percentage:   parsePercent(formData, 'electricity_commission_percentage'),
@@ -121,45 +148,7 @@ function SectionDivider({ label }: { label: string }) {
   )
 }
 
-/** A single numeric / currency input with suffix badge */
-function RateInput({
-  label, name, defaultValue, suffix, hint, step = '1', min = '0',
-}: {
-  label: string; name: string; defaultValue: number
-  suffix: string; hint?: string; step?: string; min?: string
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-medium" style={{ color: 'var(--muted-foreground)' }}>
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          type="number"
-          name={name}
-          defaultValue={defaultValue}
-          step={step}
-          min={min}
-          className="w-full rounded-lg px-3 py-2 text-sm pr-8"
-          style={{
-            background: 'var(--secondary)',
-            color:      'var(--foreground)',
-            border:     '1px solid var(--border)',
-          }}
-        />
-        <span
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium pointer-events-none"
-          style={{ color: 'var(--muted-foreground)' }}
-        >
-          {suffix}
-        </span>
-      </div>
-      {hint && (
-        <p className="text-[10px]" style={{ color: 'var(--muted-foreground)' }}>{hint}</p>
-      )}
-    </div>
-  )
-}
+// RateInput has moved to ./provider-rate-card (client component)
 
 /** Provider email row — individual card with left colour border */
 function ProviderEmailCard({
@@ -284,168 +273,8 @@ function WebhookEndpointRow({
   )
 }
 
-/** Provider fee-rate card — standalone, colour-topped accordion */
-function ProviderRateCard({
-  settings, label, color, defaultOpen,
-}: {
-  settings: ProviderSettings; label: string; color: string; defaultOpen: boolean
-}) {
-  const pct = (v: number) => parseFloat((v * 100).toPrecision(6))
-
-  return (
-    <details
-      open={defaultOpen}
-      className="rounded-xl overflow-hidden card-raised"
-      style={{ background: 'var(--card)', borderTop: `3px solid ${color}` }}
-    >
-      {/* Summary / trigger row */}
-      <summary
-        className="px-4 py-3.5 flex items-center justify-between cursor-pointer select-none list-none"
-      >
-        <div className="flex items-center gap-2.5">
-          <span
-            className="w-2 h-2 rounded-full flex-shrink-0"
-            style={{ background: color }}
-          />
-          <span className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
-            {label}
-          </span>
-        </div>
-        {/* This span is targeted by globals.css details[open] rule to rotate */}
-        <span
-          className="details-chevron"
-          style={{ display: 'inline-flex', transition: 'transform 200ms' }}
-        >
-          <ChevronDown size={15} style={{ color: 'var(--muted-foreground)' }} />
-        </span>
-      </summary>
-
-      {/* Rate form */}
-      <form action={saveProviderRates} className="px-4 pb-5 flex flex-col gap-5">
-        <input type="hidden" name="provider" value={settings.provider_name} />
-
-        {/* Withdrawals */}
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.12em] mb-3"
-            style={{ color: 'var(--muted-foreground)' }}
-          >
-            Withdrawals — tiered
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <RateInput
-              label="Charge per tier"
-              name="withdrawal_customer_charge_per_tier"
-              defaultValue={settings.withdrawal_customer_charge_per_tier}
-              suffix="₦" hint="e.g. ₦100 per ₦5k"
-            />
-            <RateInput
-              label="Tier band size"
-              name="withdrawal_tier_step"
-              defaultValue={settings.withdrawal_tier_step}
-              suffix="₦" hint="e.g. 5000"
-            />
-            <RateInput
-              label="Provider fee %"
-              name="withdrawal_provider_fee_percentage"
-              defaultValue={pct(settings.withdrawal_provider_fee_percentage)}
-              suffix="%" step="0.001" hint="e.g. 0.5 for 0.5%"
-            />
-            <RateInput
-              label="Provider fee cap"
-              name="withdrawal_provider_fee_flat"
-              defaultValue={settings.withdrawal_provider_fee_flat}
-              suffix="₦" hint="0 = no cap"
-            />
-          </div>
-        </div>
-
-        <div className="h-px" style={{ background: 'var(--border)' }} />
-
-        {/* Transfers */}
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.12em] mb-3"
-            style={{ color: 'var(--muted-foreground)' }}
-          >
-            Transfers — flat
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <RateInput
-              label="Customer charge"
-              name="transfer_customer_charge"
-              defaultValue={settings.transfer_customer_charge}
-              suffix="₦"
-            />
-            <RateInput
-              label="Provider fee"
-              name="transfer_provider_fee"
-              defaultValue={settings.transfer_provider_fee}
-              suffix="₦"
-            />
-          </div>
-        </div>
-
-        <div className="h-px" style={{ background: 'var(--border)' }} />
-
-        {/* Deposits */}
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.12em] mb-3"
-            style={{ color: 'var(--muted-foreground)' }}
-          >
-            Deposits — flat
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <RateInput
-              label="Customer charge"
-              name="deposit_customer_charge"
-              defaultValue={settings.deposit_customer_charge}
-              suffix="₦"
-            />
-            <RateInput
-              label="Provider fee"
-              name="deposit_provider_fee"
-              defaultValue={settings.deposit_provider_fee}
-              suffix="₦"
-            />
-          </div>
-        </div>
-
-        <div className="h-px" style={{ background: 'var(--border)' }} />
-
-        {/* VAS */}
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.12em] mb-1"
-            style={{ color: 'var(--muted-foreground)' }}
-          >
-            VAS Commissions
-          </p>
-          <p className="text-[10px] mb-3" style={{ color: 'var(--muted-foreground)' }}>
-            % the provider pays you per transaction
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <RateInput label="Airtime"     name="airtime_commission_percentage"     defaultValue={pct(settings.airtime_commission_percentage)}     suffix="%" step="0.001" />
-            <RateInput label="Data"        name="data_commission_percentage"        defaultValue={pct(settings.data_commission_percentage)}        suffix="%" step="0.001" />
-            <RateInput label="Electricity" name="electricity_commission_percentage" defaultValue={pct(settings.electricity_commission_percentage)} suffix="%" step="0.001" />
-            <RateInput label="TV / Cable"  name="tv_commission_percentage"          defaultValue={pct(settings.tv_commission_percentage)}          suffix="%" step="0.001" />
-            <RateInput label="Betting"     name="betting_commission_percentage"     defaultValue={pct(settings.betting_commission_percentage)}     suffix="%" step="0.001" />
-            <RateInput label="Other bills" name="bills_commission_percentage"       defaultValue={pct(settings.bills_commission_percentage)}       suffix="%" step="0.001" />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          className="press w-full rounded-lg py-2.5 text-sm font-semibold"
-          style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-        >
-          Save {label} Rates
-        </button>
-      </form>
-    </details>
-  )
-}
+// ProviderRateCard is now a client component imported from ./provider-rate-card
+// It handles the flat/tiered toggle state interactively.
 
 /** Key–value row inside the pipeline status card */
 function StatusRow({
@@ -592,6 +421,7 @@ export default async function SettingsPage() {
               label={p.label}
               color={p.color}
               defaultOpen={i === 0}
+              action={saveProviderRates}
             />
           )
         })}

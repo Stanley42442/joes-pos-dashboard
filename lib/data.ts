@@ -221,21 +221,40 @@ export async function upsertAuthorizedSender(
 // Column names match provider_settings table exactly.
 // ─────────────────────────────────────────────────────────────────
 
+export type FeeType = 'flat' | 'tiered'
+
 export interface ProviderSettings {
   id: string
   provider_name: string
-  // Withdrawals
+  // ── Fee type selectors ──────────────────────────────────────
+  withdrawal_fee_type: FeeType   // default 'tiered'
+  transfer_fee_type:   FeeType   // default 'flat'
+  deposit_fee_type:    FeeType   // default 'flat'
+  // ── Withdrawals — tiered mode ───────────────────────────────
   withdrawal_customer_charge_per_tier: number
   withdrawal_tier_step: number
   withdrawal_provider_fee_percentage: number   // decimal e.g. 0.005 = 0.5%
   withdrawal_provider_fee_flat: number         // cap; 0 = no cap
-  // Transfers
+  // ── Withdrawals — flat mode ─────────────────────────────────
+  withdrawal_customer_charge: number
+  withdrawal_provider_fee: number
+  // ── Transfers — flat mode ───────────────────────────────────
   transfer_customer_charge: number
   transfer_provider_fee: number
-  // Deposits
+  // ── Transfers — tiered mode ─────────────────────────────────
+  transfer_customer_charge_per_tier: number
+  transfer_tier_step: number
+  transfer_provider_fee_percentage: number
+  transfer_provider_fee_flat: number
+  // ── Deposits — flat mode ────────────────────────────────────
   deposit_customer_charge: number
   deposit_provider_fee: number
-  // VAS commissions (decimal, e.g. 0.005 = 0.5%)
+  // ── Deposits — tiered mode ──────────────────────────────────
+  deposit_customer_charge_per_tier: number
+  deposit_tier_step: number
+  deposit_provider_fee_percentage: number
+  deposit_provider_fee_flat: number
+  // ── VAS commissions (decimal, e.g. 0.005 = 0.5%) ───────────
   airtime_commission_percentage: number
   data_commission_percentage: number
   electricity_commission_percentage: number
@@ -261,6 +280,8 @@ export async function getAllProviderSettings(): Promise<ProviderSettings[]> {
 /**
  * Update rate columns for one provider.
  * Only the columns passed in `updates` are changed.
+ * Accepts all ProviderSettings fields including the new fee_type selectors
+ * and the new flat/tiered mode columns added in migration 003.
  */
 export async function updateProviderSettings(
   providerName: string,
