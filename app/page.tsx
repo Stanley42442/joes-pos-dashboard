@@ -5,36 +5,8 @@ import { getLastPipelineRun } from '@/lib/data'
 import { PeriodSummary }      from '@/components/period-summary'
 import { ThemeToggle }        from '@/components/theme-toggle'
 import { SyncButton }         from '@/components/sync-button'
-import { CheckCircle2, XCircle, Clock, Zap } from 'lucide-react'
-
-function SyncBadge({ status, triggeredAt }: { status: string; triggeredAt: string }) {
-  const time = new Date(triggeredAt).toLocaleTimeString('en-NG', {
-    hour:   '2-digit',
-    minute: '2-digit',
-  })
-  if (status === 'success') {
-    return (
-      <span className="flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--success)' }}>
-        <CheckCircle2 size={11} />
-        {time}
-      </span>
-    )
-  }
-  if (status === 'failed' || status === 'timeout') {
-    return (
-      <span className="flex items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--destructive)' }}>
-        <XCircle size={11} />
-        Failed
-      </span>
-    )
-  }
-  return (
-    <span className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
-      <Clock size={11} />
-      No sync
-    </span>
-  )
-}
+import { SyncBadge }          from '@/components/sync-badge'
+import { Zap } from 'lucide-react'
 
 export default async function HomePage() {
   const lastRun = await getLastPipelineRun()

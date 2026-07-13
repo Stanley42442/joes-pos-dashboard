@@ -1,65 +1,61 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { RefreshCw, CheckCircle2, XCircle } from 'lucide-react'
 
-type State = 'idle' | 'loading' | 'success' | 'error'
-
-interface SyncResult {
-  emails_processed?: number
-  transactions_saved?: number
-  error?: string
-}
+type State = 'idle' | 'loading' | 'triggered' | 'error'
 
 export function SyncButton() {
-  const [state, setState]   = useState<State>('idle')
-  const [result, setResult] = useState<SyncResult | null>(null)
+  const [state, setState] = useState<State>('idle')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const router = useRouter()
 
   async function handleSync() {
     if (state === 'loading') return
     setState('loading')
-    setResult(null)
+    setErrorMsg(null)
 
     try {
-      const res  = await fetch('/api/sync', { method: 'POST' })
-      const data = await res.json()
+      const res = await fetch('/api/sync', { method: 'POST' })
 
-      if (!res.ok) {
+      if (!res.ok && res.status !== 202) {
+        const data = await res.json().catch(() => ({}))
         setState('error')
-        setResult({ error: data.error ?? 'Unknown error' })
-      } else {
-        setState('success')
-        setResult({
-          emails_processed:   data.emails_processed,
-          transactions_saved: data.transactions_saved,
-        })
-        // Reset to idle after 6 s so the button is usable again
-        setTimeout(() => {
-          setState('idle')
-          setResult(null)
-        }, 6000)
+        setErrorMsg(data.error ?? 'Unknown error')
+        setTimeout(() => setState('idle'), 5000)
+        return
       }
+
+      // Pipeline is now running in the background on Render.
+      // Show "triggered" state, then refresh the page after 15s to
+      // pick up any new transactions (fast emails) or at least an
+      // updated pipeline_runs record.
+      setState('triggered')
+      setTimeout(() => {
+        router.refresh()
+        setState('idle')
+      }, 15_000)
+
     } catch {
       setState('error')
-      setResult({ error: 'Network error — is the backend up?' })
+      setErrorMsg('Network error — is the backend up?')
       setTimeout(() => setState('idle'), 5000)
     }
   }
 
   const label = {
-    idle:    'Sync Now',
-    loading: 'Syncing…',
-    success: result
-      ? `${result.emails_processed} email${result.emails_processed !== 1 ? 's' : ''} · ${result.transactions_saved} txns`
-      : 'Done',
-    error:   result?.error ?? 'Error',
+    idle:      'Sync Now',
+    loading:   'Triggering…',
+    triggered: 'Running… (refreshing soon)',
+    error:     errorMsg ?? 'Error',
   }[state]
 
   const icon = {
-    idle:    <RefreshCw size={12} />,
-    loading: <RefreshCw size={12} className="animate-spin" />,
-    success: <CheckCircle2 size={12} />,
-    error:   <XCircle size={12} />,
+    idle:      <RefreshCw size={12} />,
+    loading:   <RefreshCw size={12} className="animate-spin" />,
+    triggered: <RefreshCw size={12} className="animate-spin" />,
+    error:     <XCircle size={12} />,
   }[state]
 
   const style = {
@@ -73,7 +69,7 @@ export function SyncButton() {
       color:      'var(--muted-foreground)',
       border:     '1px solid var(--border)',
     },
-    success: {
+    triggered: {
       background: 'rgba(34,197,94,0.12)',
       color:      'var(--success)',
       border:     '1px solid rgba(34,197,94,0.25)',
@@ -88,7 +84,7 @@ export function SyncButton() {
   return (
     <button
       onClick={handleSync}
-      disabled={state === 'loading'}
+      disabled={state === 'loading' || state === 'triggered'}
       className="press flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors"
       style={style}
     >
@@ -97,3 +93,4 @@ export function SyncButton() {
     </button>
   )
 }
+
