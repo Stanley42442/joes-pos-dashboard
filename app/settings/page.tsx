@@ -4,48 +4,29 @@ import {
   getPipelineRunHour,
   setPipelineRunHour,
   getLastPipelineRun,
-  getAuthorizedSenders,
-  upsertAuthorizedSender,
+  getProviderConfigs,
+  createProviderConfig,
+  updateProviderConfig,
+  deleteProviderConfig,
+  addSenderToProvider,
+  removeSenderFromProvider,
+  clearLearnedSchema,
   getAllProviderSettings,
   updateProviderSettings,
-  type AuthorizedSender,
+  type ProviderConfig,
   type ProviderSettings,
 } from '@/lib/data'
 import { revalidatePath } from 'next/cache'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
 import { CopyButton } from '@/components/copy-button'
-import {
-  Clock, RefreshCw, Info, Mail, CheckCircle2,
-  AlertCircle, Zap,
-} from 'lucide-react'
+import { ProviderManager } from '@/components/provider-manager'
 import { ProviderRateCard } from './provider-rate-card'
+import {
+  Clock, RefreshCw, Info, Zap, Package,
+  CheckCircle2, AlertCircle,
+} from 'lucide-react'
 
-// ─── Constants ────────────────────────────────────────────────────
-
-const PROVIDER_META = [
-  {
-    key:         'moniepoint',
-    label:       'Moniepoint',
-    color:       '#00C48C',
-    emailHint:   'e.g. settlement@moniepoint.com',
-    hasWebhook:  true,
-  },
-  {
-    key:         'opay',
-    label:       'OPay',
-    color:       '#FF6B00',
-    emailHint:   'e.g. settlement@opayweb.com',
-    hasWebhook:  false,
-  },
-  {
-    key:         'palmpay',
-    label:       'PalmPay',
-    color:       '#2563EB',
-    emailHint:   'e.g. noreply@palmpay.com',
-    hasWebhook:  false,
-  },
-]
+// ─── WAT hour picker ──────────────────────────────────────────────
 
 const WAT_HOURS = Array.from({ length: 24 }, (_, i) => {
   const period  = i < 12 ? 'AM' : 'PM'
@@ -62,13 +43,63 @@ async function updateRunHour(formData: FormData) {
   revalidatePath('/settings')
 }
 
-async function saveSenderEmail(formData: FormData) {
+// Provider management actions
+
+async function toggleProviderActive(formData: FormData) {
   'use server'
-  const provider    = formData.get('provider') as string
-  const senderEmail = formData.get('sender_email') as string
-  await upsertAuthorizedSender(provider, senderEmail)
+  const name     = formData.get('provider_name') as string
+  const isActive = formData.get('is_active') === 'true'
+  await updateProviderConfig(name, { is_active: isActive })
   revalidatePath('/settings')
 }
+
+async function addProviderSender(formData: FormData) {
+  'use server'
+  const name  = formData.get('provider_name') as string
+  const email = formData.get('sender_email') as string
+  if (email?.trim()) await addSenderToProvider(name, email.trim())
+  revalidatePath('/settings')
+}
+
+async function removeProviderSender(formData: FormData) {
+  'use server'
+  const name  = formData.get('provider_name') as string
+  const email = formData.get('sender_email') as string
+  if (email?.trim()) await removeSenderFromProvider(name, email.trim())
+  revalidatePath('/settings')
+}
+
+async function addNewProvider(formData: FormData) {
+  'use server'
+  const name     = formData.get('name') as string
+  const strategy = formData.get('parsing_strategy') as ProviderConfig['parsing_strategy']
+  const email    = (formData.get('sender_email') as string)?.trim().toLowerCase()
+
+  await createProviderConfig({
+    name,
+    display_name:     formData.get('display_name') as string,
+    sender_emails:    email ? [email] : [],
+    parsing_strategy: strategy ?? 'email_body',
+    color:            (formData.get('color') as string) ?? '#6B7280',
+  })
+  revalidatePath('/settings')
+}
+
+async function removeProvider(formData: FormData) {
+  'use server'
+  const name = formData.get('provider_name') as string
+  await deleteProviderConfig(name)
+  revalidatePath('/settings')
+}
+
+async function resetLearnedSchema(formData: FormData) {
+  'use server'
+  const name = formData.get('provider_name') as string
+  await clearLearnedSchema(name)
+  revalidatePath('/settings')
+}
+
+// Rate settings actions
 
 function parseCurrency(fd: FormData, key: string): number {
   const raw = parseFloat(fd.get(key) as string)
@@ -78,7 +109,6 @@ function parsePercent(fd: FormData, key: string): number {
   const raw = parseFloat(fd.get(key) as string)
   return isNaN(raw) ? 0 : Math.max(0, raw) / 100
 }
-
 function parseFeeType(fd: FormData, key: string, fallback: 'flat' | 'tiered'): 'flat' | 'tiered' {
   const v = fd.get(key)
   return v === 'flat' || v === 'tiered' ? v : fallback
@@ -88,35 +118,27 @@ async function saveProviderRates(formData: FormData) {
   'use server'
   const provider = formData.get('provider') as string
   await updateProviderSettings(provider, {
-    // ── Fee type selectors ────────────────────────────────────
     withdrawal_fee_type:  parseFeeType(formData, 'withdrawal_fee_type', 'tiered'),
     transfer_fee_type:    parseFeeType(formData, 'transfer_fee_type',   'flat'),
     deposit_fee_type:     parseFeeType(formData, 'deposit_fee_type',    'flat'),
-    // ── Withdrawals — tiered ──────────────────────────────────
     withdrawal_customer_charge_per_tier: parseCurrency(formData, 'withdrawal_customer_charge_per_tier'),
     withdrawal_tier_step:                parseCurrency(formData, 'withdrawal_tier_step'),
     withdrawal_provider_fee_percentage:  parsePercent(formData,  'withdrawal_provider_fee_percentage'),
     withdrawal_provider_fee_flat:        parseCurrency(formData, 'withdrawal_provider_fee_flat'),
-    // ── Withdrawals — flat ────────────────────────────────────
     withdrawal_customer_charge:          parseCurrency(formData, 'withdrawal_customer_charge'),
     withdrawal_provider_fee:             parseCurrency(formData, 'withdrawal_provider_fee'),
-    // ── Transfers — flat ──────────────────────────────────────
     transfer_customer_charge:            parseCurrency(formData, 'transfer_customer_charge'),
     transfer_provider_fee:               parseCurrency(formData, 'transfer_provider_fee'),
-    // ── Transfers — tiered ────────────────────────────────────
     transfer_customer_charge_per_tier:   parseCurrency(formData, 'transfer_customer_charge_per_tier'),
     transfer_tier_step:                  parseCurrency(formData, 'transfer_tier_step'),
     transfer_provider_fee_percentage:    parsePercent(formData,  'transfer_provider_fee_percentage'),
     transfer_provider_fee_flat:          parseCurrency(formData, 'transfer_provider_fee_flat'),
-    // ── Deposits — flat ───────────────────────────────────────
     deposit_customer_charge:             parseCurrency(formData, 'deposit_customer_charge'),
     deposit_provider_fee:                parseCurrency(formData, 'deposit_provider_fee'),
-    // ── Deposits — tiered ─────────────────────────────────────
     deposit_customer_charge_per_tier:    parseCurrency(formData, 'deposit_customer_charge_per_tier'),
     deposit_tier_step:                   parseCurrency(formData, 'deposit_tier_step'),
     deposit_provider_fee_percentage:     parsePercent(formData,  'deposit_provider_fee_percentage'),
     deposit_provider_fee_flat:           parseCurrency(formData, 'deposit_provider_fee_flat'),
-    // ── VAS ───────────────────────────────────────────────────
     airtime_commission_percentage:       parsePercent(formData, 'airtime_commission_percentage'),
     data_commission_percentage:          parsePercent(formData, 'data_commission_percentage'),
     electricity_commission_percentage:   parsePercent(formData, 'electricity_commission_percentage'),
@@ -129,7 +151,6 @@ async function saveProviderRates(formData: FormData) {
 
 // ─── Small helpers ────────────────────────────────────────────────
 
-/** Amber-pip section divider */
 function SectionDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2.5 mt-7 mb-4">
@@ -148,140 +169,7 @@ function SectionDivider({ label }: { label: string }) {
   )
 }
 
-// RateInput has moved to ./provider-rate-card (client component)
-
-/** Provider email row — individual card with left colour border */
-function ProviderEmailCard({
-  providerKey, label, color, placeholder, current,
-}: {
-  providerKey: string; label: string; color: string
-  placeholder: string; current: AuthorizedSender | undefined
-}) {
-  const hasEmail = !!current?.sender_email
-  return (
-    <form
-      action={saveSenderEmail}
-      className="rounded-xl px-4 py-3 card-raised"
-      style={{
-        background:  'var(--card)',
-        borderLeft:  `3px solid ${color}`,
-      }}
-    >
-      <input type="hidden" name="provider" value={providerKey} />
-
-      {/* Row header */}
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>
-          {label}
-        </span>
-        {hasEmail ? (
-          <span className="flex items-center gap-1 text-[10px] font-medium" style={{ color: '#22C55E' }}>
-            <CheckCircle2 size={10} /> Active
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--muted-foreground)' }}>
-            <AlertCircle size={10} /> Not set
-          </span>
-        )}
-      </div>
-
-      {/* Input + save */}
-      <div className="flex gap-2">
-        <input
-          type="email"
-          name="sender_email"
-          defaultValue={current?.sender_email ?? ''}
-          placeholder={placeholder}
-          className="flex-1 rounded-lg px-3 py-2 text-sm"
-          style={{
-            background: 'var(--secondary)',
-            color:      'var(--foreground)',
-            border:     '1px solid var(--border)',
-          }}
-        />
-        <button
-          type="submit"
-          className="press rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap"
-          style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-        >
-          Save
-        </button>
-      </div>
-
-      {hasEmail && (
-        <p className="mt-1.5 text-[10px]" style={{ color: 'var(--muted-foreground)' }}>
-          Leave blank and save to remove.
-        </p>
-      )}
-    </form>
-  )
-}
-
-/** Webhook URL row — shows URL + copy button */
-function WebhookEndpointRow({
-  label, color, url,
-}: {
-  label: string; color: string; url: string | null
-}) {
-  if (!url) {
-    return (
-      <div className="flex items-center justify-between py-2">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
-          <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>{label}</span>
-        </div>
-        <span
-          className="text-[10px] rounded-full px-2 py-0.5 font-medium"
-          style={{ background: 'var(--secondary)', color: 'var(--muted-foreground)' }}
-        >
-          Coming soon
-        </span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5 py-2">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
-          <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>{label}</span>
-        </div>
-        <span
-          className="text-[10px] rounded-full px-2 py-0.5 font-medium"
-          style={{ background: 'rgba(34,197,94,0.10)', color: '#22C55E' }}
-        >
-          Active
-        </span>
-      </div>
-      <div
-        className="flex items-center gap-2 rounded-lg px-3 py-2"
-        style={{ background: 'var(--secondary)', border: '1px solid var(--border)' }}
-      >
-        <code
-          className="flex-1 text-[10px] truncate"
-          style={{ color: 'var(--muted-foreground)', fontFamily: 'monospace' }}
-        >
-          {url}
-        </code>
-        <CopyButton text={url} />
-      </div>
-      <p className="text-[10px]" style={{ color: 'var(--muted-foreground)' }}>
-        Register this URL in Moniepoint → Developer → Webhooks → New Subscription.
-      </p>
-    </div>
-  )
-}
-
-// ProviderRateCard is now a client component imported from ./provider-rate-card
-// It handles the flat/tiered toggle state interactively.
-
-/** Key–value row inside the pipeline status card */
-function StatusRow({
-  label, children,
-}: {
-  label: string; children: React.ReactNode
-}) {
+function StatusRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
       <div className="flex items-center justify-between py-2">
@@ -293,25 +181,74 @@ function StatusRow({
   )
 }
 
+/** Webhook URL card — shows the registered URL + copy button */
+function WebhookCard({
+  provider, color, url,
+}: {
+  provider: string; color: string; url: string | null
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 py-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
+          <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>{provider}</span>
+        </div>
+        {url ? (
+          <span
+            className="text-[10px] rounded-full px-2 py-0.5 font-medium"
+            style={{ background: 'rgba(34,197,94,0.10)', color: '#22C55E' }}
+          >
+            Active
+          </span>
+        ) : (
+          <span
+            className="text-[10px] rounded-full px-2 py-0.5 font-medium"
+            style={{ background: 'var(--secondary)', color: 'var(--muted-foreground)' }}
+          >
+            Coming soon
+          </span>
+        )}
+      </div>
+      {url && (
+        <div
+          className="flex items-center gap-2 rounded-lg px-3 py-2"
+          style={{ background: 'var(--secondary)', border: '1px solid var(--border)' }}
+        >
+          <code
+            className="flex-1 text-[10px] truncate"
+            style={{ color: 'var(--muted-foreground)', fontFamily: 'monospace' }}
+          >
+            {url}
+          </code>
+          <CopyButton text={url} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── Page ─────────────────────────────────────────────────────────
 
 export default async function SettingsPage() {
-  const [utcRunHour, lastRun, senders, allProviderSettings] = await Promise.all([
+  const [utcRunHour, lastRun, providers, allProviderSettings] = await Promise.all([
     getPipelineRunHour(),
     getLastPipelineRun(),
-    getAuthorizedSenders(),
+    getProviderConfigs(),
     getAllProviderSettings(),
   ])
 
-  const currentWatHour      = (utcRunHour + 1) % 24
-  const senderByProvider    = Object.fromEntries(senders.map(s => [s.provider ?? '', s]))
-  const settingsByProvider  = Object.fromEntries(allProviderSettings.map(s => [s.provider_name, s]))
+  const currentWatHour     = (utcRunHour + 1) % 24
+  const settingsByProvider = Object.fromEntries(allProviderSettings.map(s => [s.provider_name, s]))
 
-  // Build Moniepoint webhook URL from env
+  // Build the Moniepoint webhook URL from env
   const supabaseUrl   = process.env.SUPABASE_URL ?? ''
   const monWebhookUrl = supabaseUrl
     ? `${supabaseUrl}/functions/v1/moniepoint-webhook`
     : null
+
+  // Webhook providers from config (for the webhook section)
+  const webhookProviders = providers.filter(p => p.parsing_strategy === 'webhook')
 
   return (
     <div className="px-4 pt-10 pb-nav">
@@ -325,106 +262,107 @@ export default async function SettingsPage() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════
-          SECTION 1 — INGESTION
+          SECTION 1 — PROVIDERS
+          Dynamic provider registry — replaces hardcoded PROVIDER_META.
+          Add/remove providers, configure sender emails, view AI schema
+          learning status, all without touching any code.
           ══════════════════════════════════════════════════════════ */}
-      <SectionDivider label="Ingestion" />
+      <SectionDivider label="Providers" />
 
-      {/* Email Parser */}
       <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
         <div className="px-4 pt-4 pb-3 flex items-start gap-2.5">
-          <Mail size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+          <Package size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
           <div>
             <p className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
-              Email Parser
+              Provider Registry
             </p>
             <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-              The exact &quot;From&quot; address for each provider&apos;s settlement emails.
-              Only emails from these addresses are processed.
+              Add or remove payment providers without any code changes.
+              New providers are auto-learned by AI on their first email.
             </p>
           </div>
         </div>
 
-        <div className="px-4 pb-3 flex flex-col gap-2.5">
-          {PROVIDER_META.map(p => (
-            <ProviderEmailCard
-              key={p.key}
-              providerKey={p.key}
-              label={p.label}
-              color={p.color}
-              placeholder={p.emailHint}
-              current={senderByProvider[p.key]}
-            />
-          ))}
-        </div>
-
-        <div
-          className="mx-4 mb-4 rounded-lg px-3 py-2.5 flex items-start gap-2"
-          style={{ background: 'var(--secondary)' }}
-        >
-          <Info size={12} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--muted-foreground)' }} />
-          <p className="text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
-            Open a settlement email in Gmail, check the &quot;From&quot; field, and copy it exactly — including any subdomain.
-          </p>
-        </div>
-      </div>
-
-      {/* Webhook Endpoints */}
-      <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
-        <div className="px-4 pt-4 pb-3 flex items-start gap-2.5">
-          <Zap size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
-          <div>
-            <p className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
-              Webhook Endpoints
-            </p>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-              Real-time transaction push URLs. Register in each provider&apos;s developer console.
-            </p>
-          </div>
-        </div>
-
-        <div className="px-4 pb-4 flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
-          <WebhookEndpointRow
-            label="Moniepoint"
-            color={PROVIDER_META[0].color}
-            url={monWebhookUrl}
+        <div className="px-4 pb-4">
+          <ProviderManager
+            providers={providers}
+            onToggleActive={toggleProviderActive}
+            onAddSender={addProviderSender}
+            onRemoveSender={removeProviderSender}
+            onCreateProvider={addNewProvider}
+            onDeleteProvider={removeProvider}
+            onClearLearnedSchema={resetLearnedSchema}
           />
-          <WebhookEndpointRow label="OPay"    color={PROVIDER_META[1].color} url={null} />
-          <WebhookEndpointRow label="PalmPay" color={PROVIDER_META[2].color} url={null} />
         </div>
       </div>
+
+      {/* ── Webhook Endpoints (dynamic — from provider_configs) ── */}
+      {webhookProviders.length > 0 && (
+        <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
+          <div className="px-4 pt-4 pb-3 flex items-start gap-2.5">
+            <Zap size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+            <div>
+              <p className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
+                Webhook Endpoints
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
+                Real-time transaction push URLs. Register in each provider&apos;s developer console.
+              </p>
+            </div>
+          </div>
+          <div className="px-4 pb-4 flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
+            {webhookProviders.map(p => (
+              <WebhookCard
+                key={p.name}
+                provider={p.display_name}
+                color={p.color}
+                url={p.name === 'moniepoint' ? monWebhookUrl : null}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════
           SECTION 2 — FEE STRUCTURE
+          Dynamically rendered from provider_configs + provider_settings.
+          Adding a new provider in Section 1 auto-creates a settings row.
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="Fee Structure" />
 
       <div className="flex flex-col gap-2.5">
-        {PROVIDER_META.map((p, i) => {
-          const s = settingsByProvider[p.key]
-          if (!s) return (
-            <div
-              key={p.key}
-              className="rounded-xl px-4 py-3 text-xs card-raised"
-              style={{
-                background:  'var(--card)',
-                borderTop:   `3px solid ${p.color}`,
-                color:       'var(--muted-foreground)',
-              }}
-            >
-              {p.label}: no settings row found in Supabase.
-            </div>
-          )
-          return (
-            <ProviderRateCard
-              key={p.key}
-              settings={s}
-              label={p.label}
-              color={p.color}
-              defaultOpen={i === 0}
-              action={saveProviderRates}
-            />
-          )
-        })}
+        {providers
+          .filter(p => p.is_active)
+          .map((p, i) => {
+            const s = settingsByProvider[p.name]
+            if (!s) {
+              return (
+                <div
+                  key={p.name}
+                  className="rounded-xl px-4 py-3 text-xs card-raised"
+                  style={{
+                    background: 'var(--card)',
+                    borderTop:  `3px solid ${p.color}`,
+                    color:      'var(--muted-foreground)',
+                  }}
+                >
+                  {p.display_name}: no rate settings found.
+                  Add a <code>provider_settings</code> row with{' '}
+                  <code>provider_name = &apos;{p.name}&apos;</code>.
+                </div>
+              )
+            }
+            return (
+              <ProviderRateCard
+                key={p.name}
+                settings={s}
+                label={p.display_name}
+                color={p.color}
+                defaultOpen={i === 0}
+                action={saveProviderRates}
+              />
+            )
+          })}
       </div>
 
       <div
@@ -433,8 +371,9 @@ export default async function SettingsPage() {
       >
         <Info size={12} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--muted-foreground)' }} />
         <p className="text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
-          VAS %: enter what the provider pays you — e.g. <span className="font-semibold">0.5</span> for 0.5%.
-          Withdrawal tiers: a ₦10,000 withdrawal at tier ₦5,000 / charge ₦100 = ₦200 customer charge.
+          VAS %: enter what the provider pays you — e.g.{' '}
+          <span className="font-semibold">0.5</span> for 0.5%.
+          Withdrawal tiers: a ₦10,000 withdrawal at tier ₦5,000 / charge ₦100 = ₦200 charge.
         </p>
       </div>
 
@@ -484,7 +423,7 @@ export default async function SettingsPage() {
         >
           <Info size={12} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--muted-foreground)' }} />
           <p className="text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
-            Changes take effect from the next hour. The pipeline checks hourly and only fires at the saved time.
+            Changes take effect from the next hour.
           </p>
         </div>
       </div>
@@ -494,7 +433,6 @@ export default async function SettingsPage() {
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="System" />
 
-      {/* Last pipeline run */}
       <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
         <div className="px-4 pt-4 pb-3 flex items-center gap-2">
           <RefreshCw size={14} style={{ color: 'var(--primary)' }} />
@@ -553,7 +491,6 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* About */}
       <div
         className="rounded-xl px-4 py-3.5 flex items-start justify-between"
         style={{ background: 'var(--card)' }}
@@ -570,7 +507,7 @@ export default async function SettingsPage() {
           className="text-[10px] font-semibold rounded-full px-2 py-1 mt-0.5"
           style={{ background: 'var(--primary-dim)', color: 'var(--primary)' }}
         >
-          v1.0
+          v1.1
         </span>
       </div>
 

@@ -296,3 +296,134 @@ export async function updateProviderSettings(
 
   if (error) throw new Error(`updateProviderSettings[${providerName}]: ${error.message}`)
 }
+
+// ─────────────────────────────────────────────────────────────────
+// PASTE THIS BLOCK AT THE BOTTOM OF lib/data.ts
+// ─────────────────────────────────────────────────────────────────
+// Settings — dynamic provider registry (provider_configs table)
+// Replaces the hardcoded PROVIDER_META constant in settings/page.tsx
+// ─────────────────────────────────────────────────────────────────
+
+export interface ProviderConfig {
+  id:               string
+  name:             string           // internal key: 'opay', 'moniepoint'
+  display_name:     string           // shown in UI: 'OPay', 'Moniepoint'
+  sender_emails:    string[]         // all authorized sender addresses
+  is_active:        boolean
+  parsing_strategy: 'email_body' | 'attachment' | 'webhook'
+  attachment_types: string[]
+  /** JSON blob auto-populated by AI after first successful extraction */
+  learned_schema:   Record<string, unknown> | null
+  color:            string           // hex colour for UI accent
+  sort_order:       number
+  created_at:       string
+  updated_at:       string
+}
+
+export async function getProviderConfigs(): Promise<ProviderConfig[]> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
+    .from('provider_configs')
+    .select('*')
+    .order('sort_order')
+  if (error) throw new Error(`getProviderConfigs: ${error.message}`)
+  return (data ?? []) as ProviderConfig[]
+}
+
+export async function createProviderConfig(config: {
+  name:             string
+  display_name:     string
+  sender_emails:    string[]
+  parsing_strategy: 'email_body' | 'attachment' | 'webhook'
+  color:            string
+}): Promise<void> {
+  const supabase = getSupabaseClient()
+
+  // 1. Create the provider config row
+  const { error: cfgErr } = await supabase.from('provider_configs').insert({
+    ...config,
+    is_active: true,
+  })
+  if (cfgErr) throw new Error(`createProviderConfig: ${cfgErr.message}`)
+
+  // 2. Create an empty provider_settings row so the rate card shows up immediately
+  //    All numeric columns have DB defaults (0), so only provider_name is needed.
+  const { error: settErr } = await supabase.from('provider_settings').insert({
+    provider_name: config.name,
+    is_active: true,
+  })
+  // Ignore unique-constraint violation — row may already exist
+  if (settErr && !settErr.message.includes('23505') && !settErr.message.includes('unique')) {
+    console.warn(`createProviderConfig: provider_settings insert warning: ${settErr.message}`)
+  }
+}
+
+export async function updateProviderConfig(
+  name: string,
+  updates: Partial<Pick<ProviderConfig,
+    'display_name' | 'is_active' | 'parsing_strategy' | 'color' | 'sender_emails'
+  >>
+): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { error } = await supabase
+    .from('provider_configs')
+    .update(updates)
+    .eq('name', name)
+  if (error) throw new Error(`updateProviderConfig[${name}]: ${error.message}`)
+}
+
+export async function deleteProviderConfig(name: string): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { error } = await supabase
+    .from('provider_configs')
+    .delete()
+    .eq('name', name)
+  if (error) throw new Error(`deleteProviderConfig[${name}]: ${error.message}`)
+}
+
+export async function addSenderToProvider(
+  providerName: string,
+  email: string,
+): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { data } = await supabase
+    .from('provider_configs')
+    .select('sender_emails')
+    .eq('name', providerName)
+    .single()
+  const current: string[] = data?.sender_emails ?? []
+  const normalized = email.toLowerCase().trim()
+  if (current.includes(normalized)) return
+  const { error } = await supabase
+    .from('provider_configs')
+    .update({ sender_emails: [...current, normalized] })
+    .eq('name', providerName)
+  if (error) throw new Error(`addSenderToProvider[${providerName}]: ${error.message}`)
+}
+
+export async function removeSenderFromProvider(
+  providerName: string,
+  email: string,
+): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { data } = await supabase
+    .from('provider_configs')
+    .select('sender_emails')
+    .eq('name', providerName)
+    .single()
+  const current: string[] = data?.sender_emails ?? []
+  const { error } = await supabase
+    .from('provider_configs')
+    .update({ sender_emails: current.filter(e => e !== email) })
+    .eq('name', providerName)
+  if (error) throw new Error(`removeSenderFromProvider[${providerName}]: ${error.message}`)
+}
+
+export async function clearLearnedSchema(providerName: string): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { error } = await supabase
+    .from('provider_configs')
+    .update({ learned_schema: null })
+    .eq('name', providerName)
+  if (error) throw new Error(`clearLearnedSchema[${providerName}]: ${error.message}`)
+}
