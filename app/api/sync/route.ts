@@ -3,18 +3,22 @@ import { NextResponse } from 'next/server'
 /**
  * POST /api/sync
  *
- * Fires the Render pipeline and returns 202 immediately — does NOT wait for
- * the pipeline to finish. The pipeline can take 30-120s depending on email
- * volume and AI extraction; blocking the dashboard for that long is
- * unnecessary and risks Vercel's function timeout.
+ * Triggers the Render pipeline. Render's /run endpoint now returns 202
+ * immediately (pipeline runs in a background thread on Render), so we can
+ * safely await this call with a short timeout.
  *
- * The frontend should refresh data after a delay (SyncButton handles this).
+ * Why we await instead of fire-and-forget:
+ *   Vercel freezes a serverless function's execution environment the moment
+ *   it sends its response. A fire-and-forget fetch() gets killed before the
+ *   TCP connection to Render is even established — Render never sees it, so
+ *   no logs appear and nothing runs.
  */
 export async function POST() {
   const backendUrl = process.env.BACKEND_URL
   if (!backendUrl) {
+    console.error('[sync] BACKEND_URL env var is not set')
     return NextResponse.json(
-      { error: 'BACKEND_URL is not configured' },
+      { error: 'BACKEND_URL is not configured — set it in Vercel environment variables' },
       { status: 500 }
     )
   }
@@ -35,21 +39,66 @@ export async function POST() {
     signature = `sha256=${hex}`
   }
 
-  // Fire and forget — do not await the pipeline response
-  fetch(`${backendUrl}/run`, {
-    method:  'POST',
-    headers: {
-      'Content-Type':        'application/json',
-      'x-webhook-signature': signature,
-    },
-    body,
-  }).catch((err) => {
-    console.error('[sync] Failed to reach pipeline backend:', err)
-  })
+  // Render's /run now returns 202 immediately (pipeline runs in background).
+  // We await with a 15-second timeout — enough for a warm Render instance.
+  // If Render is cold-starting (50+ seconds), the keep-alive cron
+  // (/api/keep-alive runs every 14 minutes) prevents this from happening.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15_000)
 
-  // Return immediately — the pipeline runs in the background
-  return NextResponse.json(
-    { message: 'Sync triggered — pipeline is running in the background' },
-    { status: 202 }
-  )
+  try {
+    const renderRes = await fetch(`${backendUrl}/run`, {
+      method:  'POST',
+      headers: {
+        'Content-Type':        'application/json',
+        'x-webhook-signature': signature,
+      },
+      body,
+      signal: controller.signal,
+    })
+    clearTimeout(timer)
+
+    if (renderRes.status === 401) {
+      console.error('[sync] Render rejected request — check PIPELINE_WEBHOOK_SECRET matches on both Vercel and Render')
+      return NextResponse.json(
+        { error: 'Pipeline authentication failed — PIPELINE_WEBHOOK_SECRET mismatch' },
+        { status: 502 }
+      )
+    }
+
+    if (!renderRes.ok && renderRes.status !== 202) {
+      const text = await renderRes.text().catch(() => '')
+      console.error(`[sync] Render returned ${renderRes.status}: ${text}`)
+      return NextResponse.json(
+        { error: `Pipeline backend error (${renderRes.status})` },
+        { status: 502 }
+      )
+    }
+
+    return NextResponse.json(
+      { message: 'Sync triggered — pipeline is running in the background' },
+      { status: 202 }
+    )
+
+  } catch (err: unknown) {
+    clearTimeout(timer)
+
+    const isTimeout = err instanceof Error && err.name === 'AbortError'
+
+    if (isTimeout) {
+      // Render is probably cold-starting. The keep-alive cron should prevent
+      // this, but if it happens the user should try again in ~60 seconds.
+      console.error('[sync] Render timed out (cold start?) — install keep-alive cron')
+      return NextResponse.json(
+        { error: 'Render is starting up (cold start). Wait 60 seconds and try again.' },
+        { status: 504 }
+      )
+    }
+
+    console.error('[sync] Failed to reach pipeline backend:', err)
+    return NextResponse.json(
+      { error: 'Could not reach pipeline backend — is Render up?' },
+      { status: 502 }
+    )
+  }
 }

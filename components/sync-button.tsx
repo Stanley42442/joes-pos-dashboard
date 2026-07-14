@@ -20,10 +20,11 @@ export function SyncButton() {
       const res = await fetch('/api/sync', { method: 'POST' })
 
       if (!res.ok && res.status !== 202) {
-        const data = await res.json().catch(() => ({}))
+        const data = await res.json().catch(() => ({} as { error?: string }))
         setState('error')
-        setErrorMsg(data.error ?? 'Unknown error')
-        setTimeout(() => setState('idle'), 5000)
+        // Show the actual error from the route (e.g. "Render is cold starting…")
+        setErrorMsg(data.error ?? `Error ${res.status}`)
+        setTimeout(() => setState('idle'), 8000)
         return
       }
 
