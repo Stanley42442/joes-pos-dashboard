@@ -427,3 +427,57 @@ export async function clearLearnedSchema(providerName: string): Promise<void> {
     .eq('name', providerName)
   if (error) throw new Error(`clearLearnedSchema[${providerName}]: ${error.message}`)
 }
+
+// ─────────────────────────────────────────────────────────────────
+// Settings — government-mandated transfer charges (VAT + stamp duty)
+// Stored in app_settings as key/value text rows.
+// Joe can update these from the Settings page if the government
+// changes the rates in the future.
+// ─────────────────────────────────────────────────────────────────
+
+export interface TransferCharges {
+  /** Decimal, e.g. 0.075 = 7.5% VAT on the bank's transfer service fee */
+  transfer_vat_rate: number
+  /** Flat ₦ amount deducted by the bank on qualifying transfers */
+  transfer_stamp_duty_flat: number
+  /** Minimum transfer amount in ₦ that triggers stamp duty */
+  transfer_stamp_duty_threshold: number
+}
+
+export async function getTransferCharges(): Promise<TransferCharges> {
+  const supabase = getSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('app_settings')
+    .select('key, value')
+    .in('key', [
+      'transfer_vat_rate',
+      'transfer_stamp_duty_flat',
+      'transfer_stamp_duty_threshold',
+    ])
+
+  if (error) throw new Error(`getTransferCharges: ${error.message}`)
+
+  const map = Object.fromEntries((data ?? []).map(r => [r.key, parseFloat(r.value)]))
+  return {
+    transfer_vat_rate:             map['transfer_vat_rate']             ?? 0.075,
+    transfer_stamp_duty_flat:      map['transfer_stamp_duty_flat']      ?? 50,
+    transfer_stamp_duty_threshold: map['transfer_stamp_duty_threshold'] ?? 10000,
+  }
+}
+
+export async function setTransferCharges(charges: Partial<TransferCharges>): Promise<void> {
+  const supabase = getSupabaseClient()
+
+  await Promise.all(
+    Object.entries(charges).map(([key, value]) =>
+      supabase
+        .from('app_settings')
+        .update({ value: String(value) })
+        .eq('key', key)
+        .then(({ error }) => {
+          if (error) throw new Error(`setTransferCharges[${key}]: ${error.message}`)
+        })
+    )
+  )
+}

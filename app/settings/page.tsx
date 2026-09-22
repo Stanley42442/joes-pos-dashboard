@@ -13,6 +13,8 @@ import {
   clearLearnedSchema,
   getAllProviderSettings,
   updateProviderSettings,
+  getTransferCharges,
+  setTransferCharges,
   type ProviderConfig,
   type ProviderSettings,
 } from '@/lib/data'
@@ -23,7 +25,7 @@ import { ProviderManager } from '@/components/provider-manager'
 import { ProviderRateCard } from './provider-rate-card'
 import {
   Clock, RefreshCw, Info, Zap, Package,
-  CheckCircle2, AlertCircle,
+  CheckCircle2, AlertCircle, Landmark,
 } from 'lucide-react'
 
 // ─── WAT hour picker ──────────────────────────────────────────────
@@ -149,6 +151,23 @@ async function saveProviderRates(formData: FormData) {
   revalidatePath('/settings')
 }
 
+// Transfer charges action
+
+async function saveTransferCharges(formData: FormData) {
+  'use server'
+  // VAT is entered as a percentage (e.g. 7.5) — divide by 100 to store as decimal (0.075)
+  const vatRaw       = parseFloat(formData.get('transfer_vat_rate') as string)
+  const stampFlat    = parseFloat(formData.get('transfer_stamp_duty_flat') as string)
+  const stampThresh  = parseFloat(formData.get('transfer_stamp_duty_threshold') as string)
+
+  await setTransferCharges({
+    transfer_vat_rate:             isNaN(vatRaw)      ? 0.075  : Math.max(0, vatRaw) / 100,
+    transfer_stamp_duty_flat:      isNaN(stampFlat)   ? 50     : Math.max(0, stampFlat),
+    transfer_stamp_duty_threshold: isNaN(stampThresh) ? 10000  : Math.max(0, stampThresh),
+  })
+  revalidatePath('/settings')
+}
+
 // ─── Small helpers ────────────────────────────────────────────────
 
 function SectionDivider({ label }: { label: string }) {
@@ -181,7 +200,6 @@ function StatusRow({ label, children }: { label: string; children: React.ReactNo
   )
 }
 
-/** Webhook URL card — shows the registered URL + copy button */
 function WebhookCard({
   provider, color, url,
 }: {
@@ -228,26 +246,64 @@ function WebhookCard({
   )
 }
 
+// ─── TransferChargeInput ─────────────────────────────────────────
+
+function TransferChargeInput({
+  label, name, defaultValue, suffix, hint, step = '1', min = '0',
+}: {
+  label: string; name: string; defaultValue: number
+  suffix: string; hint: string; step?: string; min?: string
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-[10px] font-medium" style={{ color: 'var(--muted-foreground)' }}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          type="number"
+          name={name}
+          defaultValue={defaultValue}
+          step={step}
+          min={min}
+          className="w-full rounded-lg px-3 py-2 text-sm pr-8"
+          style={{
+            background: 'var(--secondary)',
+            color:      'var(--foreground)',
+            border:     '1px solid var(--border)',
+          }}
+        />
+        <span
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium pointer-events-none"
+          style={{ color: 'var(--muted-foreground)' }}
+        >
+          {suffix}
+        </span>
+      </div>
+      <p className="text-[10px]" style={{ color: 'var(--muted-foreground)' }}>{hint}</p>
+    </div>
+  )
+}
+
 // ─── Page ─────────────────────────────────────────────────────────
 
 export default async function SettingsPage() {
-  const [utcRunHour, lastRun, providers, allProviderSettings] = await Promise.all([
+  const [utcRunHour, lastRun, providers, allProviderSettings, transferCharges] = await Promise.all([
     getPipelineRunHour(),
     getLastPipelineRun(),
     getProviderConfigs(),
     getAllProviderSettings(),
+    getTransferCharges(),
   ])
 
   const currentWatHour     = (utcRunHour + 1) % 24
   const settingsByProvider = Object.fromEntries(allProviderSettings.map(s => [s.provider_name, s]))
 
-  // Build the Moniepoint webhook URL from env
   const supabaseUrl   = process.env.SUPABASE_URL ?? ''
   const monWebhookUrl = supabaseUrl
     ? `${supabaseUrl}/functions/v1/moniepoint-webhook`
     : null
 
-  // Webhook providers from config (for the webhook section)
   const webhookProviders = providers.filter(p => p.parsing_strategy === 'webhook')
 
   return (
@@ -263,9 +319,6 @@ export default async function SettingsPage() {
 
       {/* ══════════════════════════════════════════════════════════
           SECTION 1 — PROVIDERS
-          Dynamic provider registry — replaces hardcoded PROVIDER_META.
-          Add/remove providers, configure sender emails, view AI schema
-          learning status, all without touching any code.
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="Providers" />
 
@@ -296,7 +349,7 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* ── Webhook Endpoints (dynamic — from provider_configs) ── */}
+      {/* ── Webhook Endpoints ──────────────────────────────────── */}
       {webhookProviders.length > 0 && (
         <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
           <div className="px-4 pt-4 pb-3 flex items-start gap-2.5">
@@ -325,8 +378,8 @@ export default async function SettingsPage() {
 
       {/* ══════════════════════════════════════════════════════════
           SECTION 2 — FEE STRUCTURE
-          Dynamically rendered from provider_configs + provider_settings.
-          Adding a new provider in Section 1 auto-creates a settings row.
+          Per-provider rates Joe charges his customers and what the
+          bank charges him. Dynamically rendered from provider_configs.
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="Fee Structure" />
 
@@ -378,7 +431,80 @@ export default async function SettingsPage() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════
-          SECTION 3 — AUTOMATION
+          SECTION 3 — GOVERNMENT TRANSFER CHARGES
+          VAT and stamp duty apply to ALL transfers regardless of
+          provider. Set by the Nigerian government — update here
+          if the rates change, no code changes needed.
+          ══════════════════════════════════════════════════════════ */}
+      <SectionDivider label="Government Transfer Charges" />
+
+      <div className="rounded-xl overflow-hidden card-raised" style={{ background: 'var(--card)' }}>
+        <div className="px-4 pt-4 pb-3 flex items-start gap-2.5">
+          <Landmark size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+          <div>
+            <p className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
+              VAT &amp; Stamp Duty
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
+              Mandatory charges deducted by the bank on every outgoing transfer.
+              These reduce your profit on all transfers regardless of provider.
+            </p>
+          </div>
+        </div>
+
+        <form action={saveTransferCharges} className="px-4 pb-5 flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4">
+            <TransferChargeInput
+              label="VAT Rate"
+              name="transfer_vat_rate"
+              defaultValue={parseFloat((transferCharges.transfer_vat_rate * 100).toPrecision(6))}
+              suffix="%"
+              step="0.1"
+              hint="Applied by the bank on their transfer service fee. Currently 7.5% (FIRS mandate)."
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <TransferChargeInput
+                label="Stamp Duty"
+                name="transfer_stamp_duty_flat"
+                defaultValue={transferCharges.transfer_stamp_duty_flat}
+                suffix="₦"
+                hint="Flat amount deducted per qualifying transfer. Currently ₦50 (CBN mandate)."
+              />
+              <TransferChargeInput
+                label="Applies from"
+                name="transfer_stamp_duty_threshold"
+                defaultValue={transferCharges.transfer_stamp_duty_threshold}
+                suffix="₦"
+                hint="Minimum transfer amount that triggers stamp duty. Currently ₦10,000."
+              />
+            </div>
+          </div>
+
+          <div
+            className="rounded-lg px-3 py-2.5 flex items-start gap-2"
+            style={{ background: 'var(--secondary)' }}
+          >
+            <Info size={12} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--muted-foreground)' }} />
+            <p className="text-[11px]" style={{ color: 'var(--muted-foreground)' }}>
+              Example: transfer of ₦15,000 with a ₦20 bank fee →
+              VAT = 7.5% × ₦20 = <span className="font-semibold">₦1.50</span>,
+              stamp duty = <span className="font-semibold">₦50</span>.
+              Total deducted by bank = ₦71.50. Update here if the government changes these rates.
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            className="press w-full rounded-lg py-2.5 text-sm font-semibold"
+            style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
+          >
+            Save Transfer Charges
+          </button>
+        </form>
+      </div>
+
+      {/* ══════════════════════════════════════════════════════════
+          SECTION 4 — AUTOMATION
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="Automation" />
 
@@ -429,7 +555,7 @@ export default async function SettingsPage() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════
-          SECTION 4 — SYSTEM
+          SECTION 5 — SYSTEM
           ══════════════════════════════════════════════════════════ */}
       <SectionDivider label="System" />
 
@@ -507,7 +633,7 @@ export default async function SettingsPage() {
           className="text-[10px] font-semibold rounded-full px-2 py-1 mt-0.5"
           style={{ background: 'var(--primary-dim)', color: 'var(--primary)' }}
         >
-          v1.1
+          v1.2
         </span>
       </div>
 

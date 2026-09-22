@@ -1,5 +1,6 @@
 import { getTransactions } from '@/lib/data'
 import { TransactionList } from '@/components/transaction-list'
+import { StatementUploader } from '@/components/statement-uploader'
 import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -43,13 +44,18 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   return (
     <div className="px-4 pt-10 pb-4">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-5">
         <h1 className="text-xl font-bold" style={{ color: 'var(--foreground)' }}>
           History
         </h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
           Browse all processed transactions
         </p>
+      </div>
+
+      {/* Statement import — collapsed by default to keep the transaction list front and centre */}
+      <div className="mb-4">
+        <StatementUploader />
       </div>
 
       <Suspense fallback={<LoadingSkeleton />}>
