@@ -114,7 +114,6 @@ export function PeriodSummary() {
     const ctrl = new AbortController()
     abortRef.current = ctrl
 
-    setLoading(true)
     try {
       const res  = await fetch(`/api/summary?period=${p}&anchor=${a}`, {
         signal: ctrl.signal,
@@ -135,6 +134,7 @@ export function PeriodSummary() {
     const a = currentAnchor(p)
     setPeriod(p)
     setAnchor(a)
+    setLoading(true)
     fetchSummary(p, a)
   }
 
@@ -148,6 +148,7 @@ export function PeriodSummary() {
     }
     if (dir === 1 && isFuture(period, next)) return  // block future
     setAnchor(next)
+    setLoading(true)
     fetchSummary(period, next)
   }
 
