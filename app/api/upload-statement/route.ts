@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
-import { requireOwner } from '@/lib/auth'
+import { getAuthContext } from '@/lib/auth'
 
 // No body size config needed — Next.js App Router handles multipart natively.
 // OPay statements are typically < 2 MB; the 4 MB default limit is fine.
 
 export async function POST(request: Request) {
-  await requireOwner()
+  const context = await getAuthContext()
+  if (!context.user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  if (context.role !== 'owner') return NextResponse.json({ error: 'Only the owner can upload statement files.' }, { status: 403 })
   const backendUrl = process.env.BACKEND_URL
   if (!backendUrl) {
     return NextResponse.json(
