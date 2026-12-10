@@ -12,7 +12,7 @@ export async function getAuthContext() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY
 
-  if (!url || !anonKey) throw new Error('Supabase Auth URL or anon key is not configured.')
+  if (!url || !anonKey) return { authClient: null, user: null, role: null as PosRole | null }
 
   const authClient = createServerClient(url, anonKey, {
     cookies: {
@@ -29,6 +29,10 @@ export async function getAuthContext() {
 
   const { data: { user }, error } = await authClient.auth.getUser()
   if (error || !user) return { authClient, user: null, role: null as PosRole | null }
+
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
+    return { authClient, user: null, role: null as PosRole | null }
+  }
 
   const { data: roleRow, error: roleError } = await getSupabaseClient()
     .from('user_roles')
