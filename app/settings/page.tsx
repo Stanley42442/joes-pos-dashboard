@@ -20,6 +20,8 @@ import {
 } from '@/lib/data'
 import { revalidatePath } from 'next/cache'
 import { requireOwner } from '@/lib/auth'
+import { getSupabaseClient } from '@/lib/supabase-server'
+import { redirect } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/copy-button'
 import { ProviderManager } from '@/components/provider-manager'
@@ -178,6 +180,26 @@ async function saveTransferCharges(formData: FormData) {
   revalidatePath('/settings')
 }
 
+
+
+async function inviteWorker(formData: FormData) {
+  'use server'
+  await requireOwner()
+  const email = String(formData.get('worker_email') ?? '').trim().toLowerCase()
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) redirect('/settings?worker=invalid')
+  if (email === 'benjamingillespie290@gmail.com') redirect('/settings?worker=owner')
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  if (!siteUrl) throw new Error('NEXT_PUBLIC_SITE_URL is not configured.')
+
+  const { error } = await getSupabaseClient().auth.admin.inviteUserByEmail(email, {
+    redirectTo: new URL('/auth/callback', siteUrl).toString(),
+  })
+  if (error) throw new Error('Worker invitation failed: ' + error.message)
+  revalidatePath('/settings')
+  redirect('/settings?worker=invited')
+}
+
 // ─── Small helpers ────────────────────────────────────────────────
 
 function SectionDivider({ label }: { label: string }) {
@@ -297,8 +319,9 @@ function TransferChargeInput({
 
 // ─── Page ─────────────────────────────────────────────────────────
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ worker?: string }> }) {
   await requireOwner()
+  const { worker } = await searchParams
   const [utcRunHour, lastRun, providers, allProviderSettings, transferCharges] = await Promise.all([
     getPipelineRunHour(),
     getLastPipelineRun(),
@@ -331,6 +354,20 @@ export default async function SettingsPage() {
       {/* ══════════════════════════════════════════════════════════
           SECTION 1 — PROVIDERS
           ══════════════════════════════════════════════════════════ */}
+
+      <SectionDivider label="Team access" />
+      <div className="rounded-xl p-4 card-raised mb-3" style={{ background: 'var(--card)' }}>
+        <p className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>Invite a worker</p>
+        <p className="text-xs mt-1 mb-3" style={{ color: 'var(--muted-foreground)' }}>Workers can view POS reports and run manual email analysis. They cannot change settings or upload statements.</p>
+        <form action={inviteWorker} className="flex gap-2">
+          <input name="worker_email" type="email" required placeholder="worker@example.com" className="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--secondary)', color: 'var(--foreground)', border: '1px solid var(--border)' }} />
+          <button type="submit" className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Invite</button>
+        </form>
+        {worker === 'invited' && <p className="text-xs mt-2" style={{ color: 'var(--success)' }}>Invitation sent. The account will receive Worker access.</p>}
+        {worker === 'invalid' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>Enter a valid email address.</p>}
+        {worker === 'owner' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>That email is reserved for the initial Owner account.</p>}
+      </div>
+
       <SectionDivider label="Providers" />
 
       <div className="rounded-xl overflow-hidden card-raised mb-3" style={{ background: 'var(--card)' }}>
