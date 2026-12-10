@@ -16,7 +16,6 @@ import {
   getTransferCharges,
   setTransferCharges,
   type ProviderConfig,
-  type ProviderSettings,
 } from '@/lib/data'
 import { revalidatePath } from 'next/cache'
 import { requireOwner } from '@/lib/auth'
@@ -28,8 +27,7 @@ import { CopyButton } from '@/components/copy-button'
 import { ProviderManager } from '@/components/provider-manager'
 import { ProviderRateCard } from './provider-rate-card'
 import {
-  Clock, RefreshCw, Info, Zap, Package,
-  CheckCircle2, AlertCircle, Landmark,
+  Clock, RefreshCw, Info, Zap, Package, Landmark,
 } from 'lucide-react'
 
 // ─── WAT hour picker ──────────────────────────────────────────────
