@@ -357,7 +357,7 @@ export function StatementUploader({ allowFileUpload = true }: { allowFileUpload?
 
             <DropZone file={file} onFile={setFile} disabled={busy} />
 
-            <FeedbackBanner />
+            {feedbackBanner()}
 
             {stage !== 'success' && (
               <button
