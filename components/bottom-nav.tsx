@@ -21,9 +21,7 @@ export function BottomNav({ role }: { role: PosRole }) {
     <nav
       className="fixed bottom-0 left-0 right-0 z-50"
       style={{
-        background:           'rgba(7, 8, 10, 0.88)',
-        backdropFilter:       'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
+        background:           'var(--background)',
         borderTop:            '1px solid var(--border)',
         paddingBottom:        'env(safe-area-inset-bottom)',
       }}
@@ -41,7 +39,7 @@ export function BottomNav({ role }: { role: PosRole }) {
                     width:      '28px',
                     height:     '2px',
                     background: 'var(--primary)',
-                    boxShadow:  '0 0 8px rgba(245,158,11,0.6)',
+                    
                   }}
                 />
               )}
