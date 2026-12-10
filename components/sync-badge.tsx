@@ -1,30 +1,20 @@
-'use client'
-
-// SyncBadge must be a client component — toLocaleTimeString() produces
-// different output on the server (UTC) vs the browser (user's timezone),
-// which causes React hydration error #418. Marking 'use client' ensures
-// the time is only ever formatted in the browser.
-
-import { useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, Clock } from 'lucide-react'
 
 interface SyncBadgeProps {
-  status:      string
+  status: string
   triggeredAt: string
 }
 
+/**
+ * Format on the server and browser with an explicit timezone so the output
+ * is deterministic and does not need a hydration-time state update.
+ */
 export function SyncBadge({ status, triggeredAt }: SyncBadgeProps) {
-  // Start with null so server and client render the same thing initially
-  const [time, setTime] = useState<string | null>(null)
-
-  useEffect(() => {
-    setTime(
-      new Date(triggeredAt).toLocaleTimeString('en-NG', {
-        hour:   '2-digit',
-        minute: '2-digit',
-      })
-    )
-  }, [triggeredAt])
+  const time = new Intl.DateTimeFormat('en-NG', {
+    timeZone: 'Africa/Lagos',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(triggeredAt))
 
   if (status === 'success') {
     return (
@@ -33,7 +23,7 @@ export function SyncBadge({ status, triggeredAt }: SyncBadgeProps) {
         style={{ color: 'var(--success)' }}
       >
         <CheckCircle2 size={11} />
-        {time ?? '––'}
+        {time}
       </span>
     )
   }
