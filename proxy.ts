@@ -44,6 +44,8 @@ export async function proxy(request: NextRequest) {
     if (request.nextUrl.pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'No POS role is assigned to this account.' }, { status: 403 })
     }
+    if (isLogin || isSetup) return response
+    loginUrl.searchParams.set('error', 'role')
     return NextResponse.redirect(loginUrl)
   }
 
