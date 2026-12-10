@@ -25,9 +25,10 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
   const isLogin = request.nextUrl.pathname === '/login'
+  const isSetup = request.nextUrl.pathname === '/setup'
 
   if (!user) {
-    if (isLogin) return response
+    if (isLogin || isSetup) return response
     if (request.nextUrl.pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
     }
@@ -45,7 +46,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  if (isLogin) return NextResponse.redirect(new URL('/', request.url))
+  if (isLogin || isSetup) return NextResponse.redirect(new URL('/', request.url))
   if (roleRow.role === 'worker' && request.nextUrl.pathname.startsWith('/settings')) {
     return NextResponse.redirect(new URL('/', request.url))
   }
