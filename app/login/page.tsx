@@ -21,7 +21,7 @@ export default async function LoginPage({
     <div className="min-h-[100svh] flex items-center justify-center px-5 py-10" style={{ background: 'var(--background)' }}>
       <div className="w-full max-w-[390px]">
         <div className="mb-8">
-          <p className="text-xs font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--primary)' }}>Joe's POS</p>
+          <p className="text-xs font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--primary)' }}>Joe&apos;s POS</p>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight" style={{ color: 'var(--foreground)' }}>Sign in</h1>
           <p className="mt-1.5 text-sm" style={{ color: 'var(--muted-foreground)' }}>Access your point-of-sale reports and operations.</p>
         </div>
