@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseClient } from '@/lib/supabase-server'
+import { requireUser } from '@/lib/auth'
 
 function toNum(v: unknown): number {
   return Number(v) || 0
@@ -29,6 +30,7 @@ function dateRangeForPeriod(
 }
 
 export async function GET(req: NextRequest) {
+  await requireUser()
   const period = req.nextUrl.searchParams.get('period') ?? 'day'
   const anchor = req.nextUrl.searchParams.get('anchor') ?? new Date(
     Date.now() + 60 * 60 * 1000   // UTC+1 fallback
