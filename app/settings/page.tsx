@@ -371,6 +371,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {worker === 'invited' && <p className="text-xs mt-2" style={{ color: 'var(--success)' }}>Invitation sent. The account will receive Worker access.</p>}
         {worker === 'invalid' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>Enter a valid email address.</p>}
         {worker === 'owner' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>That email is reserved for the initial Owner account.</p>}
+        {worker === 'config' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>The public dashboard URL is not configured. The invitation was not sent.</p>}
+        {worker === 'rate' && <p className="text-xs mt-2" style={{ color: 'var(--destructive)' }}>Supabase is temporarily limiting invitation emails. Wait at least 60 seconds before trying again.</p>}
       </div>
 
       <SectionDivider label="Providers" />
