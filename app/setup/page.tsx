@@ -28,9 +28,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   ])
 
   const statusError =
-    error === 'rate' ? 'rate' :
-    ownerStatus === 'pending' ? 'pending' :
     ownerStatus === 'confirmed' ? 'ready' :
+    ownerStatus === 'pending' ? (error === 'rate' ? 'rate' : 'pending') :
     ownerStatus === 'lookup-error' ? 'lookup' :
     ownerStatus === 'unavailable' ? 'config' :
     error
