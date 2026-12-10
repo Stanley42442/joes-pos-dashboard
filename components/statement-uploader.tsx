@@ -216,7 +216,7 @@ export function StatementUploader({ allowFileUpload = true }: { allowFileUpload?
   }
 
   // ── Feedback banner ────────────────────────────────────────────
-  function FeedbackBanner() {
+  function feedbackBanner() {
     if (stage === 'busy') {
       return (
         <div
@@ -321,7 +321,7 @@ export function StatementUploader({ allowFileUpload = true }: { allowFileUpload?
               every day but you can trigger it manually here.
             </p>
 
-            <FeedbackBanner />
+            {feedbackBanner()}
 
             {stage !== 'busy' && stage !== 'success' && (
               <button
