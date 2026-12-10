@@ -19,6 +19,9 @@ export async function createInitialOwner(formData: FormData) {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY
   if (!url || !anonKey) redirect('/setup?error=config')
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  if (!siteUrl) redirect('/setup?error=site')
+
   const cookieStore = await cookies()
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -30,7 +33,7 @@ export async function createInitialOwner(formData: FormData) {
   const { error } = await supabase.auth.signUp({
     email: OWNER_EMAIL,
     password,
-    options: { emailRedirectTo: new URL('/login', url).toString() },
+    options: { emailRedirectTo: new URL('/auth/callback', siteUrl).toString() },
   })
 
   if (error) {
