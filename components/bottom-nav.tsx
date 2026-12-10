@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Monitor, Clock, Settings } from 'lucide-react'
+import { LayoutDashboard, Monitor, Clock, Settings, LogOut } from 'lucide-react'
+import type { PosRole } from '@/lib/auth'
+import { signOut } from '@/app/logout/actions'
 
 const tabs = [
   { href: '/',          label: 'Home',      Icon: LayoutDashboard },
@@ -11,8 +13,9 @@ const tabs = [
   { href: '/settings',  label: 'Settings',  Icon: Settings        },
 ]
 
-export function BottomNav() {
+export function BottomNav({ role }: { role: PosRole }) {
   const pathname = usePathname()
+  const visibleTabs = role === 'owner' ? tabs : tabs.filter(tab => tab.href !== '/settings')
 
   return (
     <nav
@@ -26,7 +29,7 @@ export function BottomNav() {
       }}
     >
       <ul className="flex h-[4.25rem] items-stretch">
-        {tabs.map(({ href, label, Icon }) => {
+        {visibleTabs.map(({ href, label, Icon }) => {
           const active = pathname === href
           return (
             <li key={href} className="flex-1 relative">
@@ -68,6 +71,10 @@ export function BottomNav() {
           )
         })}
       </ul>
+      <div className="absolute right-3 -top-8 flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px]" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>
+        <span>{role === 'owner' ? 'Owner / Admin' : 'Worker'}</span>
+        <form action={signOut}><button type="submit" aria-label="Sign out" className="inline-flex items-center gap-1"><LogOut size={12} /> Sign out</button></form>
+      </div>
     </nav>
   )
 }
