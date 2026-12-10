@@ -1,13 +1,14 @@
 import 'server-only'
 
 import { createServerClient } from '@supabase/ssr'
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSupabaseClient } from '@/lib/supabase-server'
 
 export type PosRole = 'owner' | 'worker'
 
-export async function getAuthContext() {
+export const getAuthContext = cache(async function getAuthContext() {
   const cookieStore = await cookies()
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY
@@ -45,7 +46,7 @@ export async function getAuthContext() {
   }
 
   return { authClient, user, role: roleRow.role as PosRole }
-}
+})
 
 export async function requireUser() {
   const context = await getAuthContext()
