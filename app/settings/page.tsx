@@ -19,6 +19,7 @@ import {
   type ProviderSettings,
 } from '@/lib/data'
 import { revalidatePath } from 'next/cache'
+import { requireOwner } from '@/lib/auth'
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/copy-button'
 import { ProviderManager } from '@/components/provider-manager'
@@ -40,6 +41,7 @@ const WAT_HOURS = Array.from({ length: 24 }, (_, i) => {
 
 async function updateRunHour(formData: FormData) {
   'use server'
+  await requireOwner()
   const watHour = parseInt(formData.get('run_hour') as string, 10)
   await setPipelineRunHour((watHour + 23) % 24)
   revalidatePath('/settings')
@@ -49,6 +51,7 @@ async function updateRunHour(formData: FormData) {
 
 async function toggleProviderActive(formData: FormData) {
   'use server'
+  await requireOwner()
   const name     = formData.get('provider_name') as string
   const isActive = formData.get('is_active') === 'true'
   await updateProviderConfig(name, { is_active: isActive })
@@ -57,6 +60,7 @@ async function toggleProviderActive(formData: FormData) {
 
 async function addProviderSender(formData: FormData) {
   'use server'
+  await requireOwner()
   const name  = formData.get('provider_name') as string
   const email = formData.get('sender_email') as string
   if (email?.trim()) await addSenderToProvider(name, email.trim())
@@ -65,6 +69,7 @@ async function addProviderSender(formData: FormData) {
 
 async function removeProviderSender(formData: FormData) {
   'use server'
+  await requireOwner()
   const name  = formData.get('provider_name') as string
   const email = formData.get('sender_email') as string
   if (email?.trim()) await removeSenderFromProvider(name, email.trim())
@@ -73,6 +78,7 @@ async function removeProviderSender(formData: FormData) {
 
 async function addNewProvider(formData: FormData) {
   'use server'
+  await requireOwner()
   const name     = formData.get('name') as string
   const strategy = formData.get('parsing_strategy') as ProviderConfig['parsing_strategy']
   const email    = (formData.get('sender_email') as string)?.trim().toLowerCase()
@@ -89,6 +95,7 @@ async function addNewProvider(formData: FormData) {
 
 async function removeProvider(formData: FormData) {
   'use server'
+  await requireOwner()
   const name = formData.get('provider_name') as string
   await deleteProviderConfig(name)
   revalidatePath('/settings')
@@ -96,6 +103,7 @@ async function removeProvider(formData: FormData) {
 
 async function resetLearnedSchema(formData: FormData) {
   'use server'
+  await requireOwner()
   const name = formData.get('provider_name') as string
   await clearLearnedSchema(name)
   revalidatePath('/settings')
@@ -118,6 +126,7 @@ function parseFeeType(fd: FormData, key: string, fallback: 'flat' | 'tiered'): '
 
 async function saveProviderRates(formData: FormData) {
   'use server'
+  await requireOwner()
   const provider = formData.get('provider') as string
   await updateProviderSettings(provider, {
     withdrawal_fee_type:  parseFeeType(formData, 'withdrawal_fee_type', 'tiered'),
@@ -155,6 +164,7 @@ async function saveProviderRates(formData: FormData) {
 
 async function saveTransferCharges(formData: FormData) {
   'use server'
+  await requireOwner()
   // VAT is entered as a percentage (e.g. 7.5) — divide by 100 to store as decimal (0.075)
   const vatRaw       = parseFloat(formData.get('transfer_vat_rate') as string)
   const stampFlat    = parseFloat(formData.get('transfer_stamp_duty_flat') as string)
@@ -288,6 +298,7 @@ function TransferChargeInput({
 // ─── Page ─────────────────────────────────────────────────────────
 
 export default async function SettingsPage() {
+  await requireOwner()
   const [utcRunHour, lastRun, providers, allProviderSettings, transferCharges] = await Promise.all([
     getPipelineRunHour(),
     getLastPipelineRun(),
