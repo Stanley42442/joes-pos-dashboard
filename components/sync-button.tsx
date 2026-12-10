@@ -177,7 +177,7 @@ export function SyncButton({ role = 'owner' }: { role?: 'owner' | 'worker' }) {
             />
             {!sinceDate && (
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>
-                Leave empty to sync today's emails only
+                Leave empty to sync today&apos;s emails only
               </span>
             )}
             {sinceDate && sinceDate === today && (
