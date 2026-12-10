@@ -1,4 +1,6 @@
-'import 'server-only'\n\nimport { createClient } from '@supabase/supabase-js'
+import 'server-only'
+
+import { createClient } from '@supabase/supabase-js'
 
 /**
  * Server-side only Supabase client using the service role key.
