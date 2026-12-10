@@ -3,6 +3,7 @@ import { TransactionList } from '@/components/transaction-list'
 import { StatementUploader } from '@/components/statement-uploader'
 import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { requireUser } from '@/lib/auth'
 
 interface HistoryPageProps {
   searchParams: Promise<{ date?: string; provider?: string }>
@@ -36,6 +37,7 @@ async function TransactionData({
 }
 
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
+  const { role } = await requireUser()
   const { date, provider } = await searchParams
   const today    = new Date().toISOString().split('T')[0]
   const selected = date ?? today
@@ -55,7 +57,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
 
       {/* Statement import — collapsed by default to keep the transaction list front and centre */}
       <div className="mb-4">
-        <StatementUploader />
+        <StatementUploader allowFileUpload={role === 'owner'} />
       </div>
 
       <Suspense fallback={<LoadingSkeleton />}>
