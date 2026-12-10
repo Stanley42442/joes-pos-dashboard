@@ -7,8 +7,10 @@ import { ThemeToggle }        from '@/components/theme-toggle'
 import { SyncButton }         from '@/components/sync-button'
 import { SyncBadge }          from '@/components/sync-badge'
 import { Zap } from 'lucide-react'
+import { requireUser } from '@/lib/auth'
 
 export default async function HomePage() {
+  const { role } = await requireUser()
   const lastRun = await getLastPipelineRun()
 
   return (
@@ -27,7 +29,7 @@ export default async function HomePage() {
           {lastRun && (
             <SyncBadge status={lastRun.status} triggeredAt={lastRun.triggered_at} />
           )}
-          <SyncButton />
+          <SyncButton role={role} />
           <ThemeToggle />
         </div>
       </div>
