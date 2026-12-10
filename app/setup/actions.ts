@@ -15,9 +15,9 @@ function getAuthConfig() {
   const siteUrl = getPublicSiteUrl()
 
   if (!url || !anonKey || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
-    return null
+    return { problem: 'config' } as const
   }
-  if (!siteUrl) return null
+  if (!siteUrl) return { problem: 'site' } as const
 
   return { url, anonKey, siteUrl }
 }
@@ -43,7 +43,7 @@ export async function createInitialOwner(formData: FormData) {
   if (password !== confirmation) redirect('/setup?error=match')
 
   const config = getAuthConfig()
-  if (!config) redirect('/setup?error=config')
+  if ('problem' in config) redirect(`/setup?error=${config.problem}`)
 
   // Never re-run signup for an account that the database trigger already created.
   const existingOwner = await getOwnerSetupStatus()
