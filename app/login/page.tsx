@@ -7,6 +7,7 @@ const errors: Record<string, string> = {
   config: 'Authentication is not configured. Contact the owner.',
   credentials: 'Email or password is incorrect.',
   mode: 'This account does not have the selected access type.',
+  confirmation: 'Email confirmation failed or the link expired. Request a new confirmation email.',
 }
 
 export default async function LoginPage({
@@ -43,7 +44,8 @@ export default async function LoginPage({
           {error && <p role="alert" className="text-xs rounded-lg px-3 py-2" style={{ color: 'var(--destructive)', background: 'rgba(239,68,68,.08)' }}>{errors[error] ?? 'Sign in failed. Please try again.'}</p>}
           <button type="submit" className="w-full rounded-lg py-2.5 text-sm font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Continue</button>
         </form>
-        <p className="mt-4 text-center text-[11px]" style={{ color: 'var(--muted-foreground)' }}>Need an account? Ask the POS owner to set one up.</p>
+        <p className="mt-4 text-center text-[11px]">First time here? <a href="/setup" className="underline">Set up the owner account</a></p>
+        <p className="mt-2 text-center text-[11px]" style={{ color: 'var(--muted-foreground)' }}>Need an account? Ask the POS owner to set one up.</p>
       </div>
     </div>
   )
