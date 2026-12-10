@@ -21,6 +21,7 @@ import {
 import { revalidatePath } from 'next/cache'
 import { requireOwner } from '@/lib/auth'
 import { getSupabaseClient } from '@/lib/supabase-server'
+import { getPublicSiteUrl } from '@/lib/public-site-url'
 import { redirect } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/copy-button'
@@ -189,13 +190,17 @@ async function inviteWorker(formData: FormData) {
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) redirect('/settings?worker=invalid')
   if (email === 'benjamingillespie290@gmail.com') redirect('/settings?worker=owner')
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-  if (!siteUrl) throw new Error('NEXT_PUBLIC_SITE_URL is not configured.')
+  const siteUrl = getPublicSiteUrl()
+  if (!siteUrl) redirect('/settings?worker=config')
 
-  const { error } = await getSupabaseClient().auth.admin.inviteUserByEmail(email, {
+  const { error } = await getSupabaseClient({ requestPath: '/settings' }).auth.admin.inviteUserByEmail(email, {
     redirectTo: new URL('/auth/callback', siteUrl).toString(),
   })
-  if (error) throw new Error('Worker invitation failed: ' + error.message)
+  if (error?.status === 429) redirect('/settings?worker=rate')
+  if (error) {
+    console.error('[worker-invite] Supabase invitation failed', { status: error.status, message: error.message })
+    throw new Error('Worker invitation failed. Check the Supabase Auth settings and server logs.')
+  }
   revalidatePath('/settings')
   redirect('/settings?worker=invited')
 }
