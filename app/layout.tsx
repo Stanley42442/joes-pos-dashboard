@@ -3,6 +3,7 @@ import { GeistSans } from 'geist/font/sans'
 import { Barlow_Condensed } from 'next/font/google'
 import './globals.css'
 import { BottomNav } from '@/components/bottom-nav'
+import { getCurrentRole } from '@/lib/auth'
 
 const barlow = Barlow_Condensed({
   subsets: ['latin'],
@@ -38,7 +39,8 @@ const themeScript = `
 })();
 `
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const role = await getCurrentRole()
   return (
     // suppressHydrationWarning because the inline script mutates className
     // before React hydrates, so the server/client HTML will differ by design.
@@ -49,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen font-sans antialiased">
         <main className="pb-nav">{children}</main>
-        <BottomNav />
+        {role && <BottomNav role={role} />}
       </body>
     </html>
   )
