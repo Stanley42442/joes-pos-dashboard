@@ -26,11 +26,29 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const isLogin = request.nextUrl.pathname === '/login'
 
-  if (!user && !isLogin) {
+  if (!user) {
+    if (isLogin) return response
+    if (request.nextUrl.pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
     loginUrl.searchParams.set('next', request.nextUrl.pathname)
     return NextResponse.redirect(loginUrl)
   }
-  if (user && isLogin) return NextResponse.redirect(new URL('/', request.url))
+
+  const { data: roleRow } = await supabase
+    .from('user_roles').select('role').eq('user_id', user.id).maybeSingle()
+
+  if (!roleRow || !['owner', 'worker'].includes(roleRow.role)) {
+    if (request.nextUrl.pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'No POS role is assigned to this account.' }, { status: 403 })
+    }
+    return NextResponse.redirect(loginUrl)
+  }
+
+  if (isLogin) return NextResponse.redirect(new URL('/', request.url))
+  if (roleRow.role === 'worker' && request.nextUrl.pathname.startsWith('/settings')) {
+    return NextResponse.redirect(new URL('/', request.url))
+  }
   return response
 }
 
