@@ -153,7 +153,12 @@ export function PeriodSummary() {
   }
 
   useEffect(() => {
-    fetchSummary(period, anchor)
+    // Start the initial fetch after the effect completes so synchronous effect
+    // execution never triggers React state updates.
+    const frame = window.requestAnimationFrame(() => {
+      void fetchSummary(period, anchor)
+    })
+    return () => window.cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
