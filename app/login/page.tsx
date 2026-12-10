@@ -8,6 +8,7 @@ const errors: Record<string, string> = {
   credentials: 'Email or password is incorrect.',
   mode: 'This account does not have the selected access type.',
   confirmation: 'Email confirmation failed or the link expired. Request a new confirmation email.',
+  role: 'This account is authenticated but has no POS role assigned. Contact the owner.',
 }
 
 export default async function LoginPage({
