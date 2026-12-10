@@ -79,7 +79,7 @@ export async function createInitialOwner(formData: FormData) {
 
 export async function resendOwnerConfirmation() {
   const config = getAuthConfig()
-  if (!config) redirect('/setup?error=config')
+  if ('problem' in config) redirect(`/setup?error=${config.problem}`)
 
   const existingOwner = await getOwnerSetupStatus()
   if (existingOwner === 'confirmed') redirect('/setup?error=ready')
