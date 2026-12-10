@@ -131,7 +131,7 @@ function DropZone({
 
 // ─── StatementUploader ───────────────────────────────────────────
 
-export function StatementUploader() {
+export function StatementUploader({ allowFileUpload = true }: { allowFileUpload?: boolean }) {
   const router = useRouter()
 
   const [mode,    setMode]    = useState<Mode>('email')
@@ -309,7 +309,7 @@ export function StatementUploader() {
           style={{ background: 'var(--secondary)' }}
         >
           <ModeTab active={mode === 'email'} icon={Mail}   label="Scan Email"   onClick={() => switchMode('email')} />
-          <ModeTab active={mode === 'file'}  icon={Upload} label="Upload File"  onClick={() => switchMode('file')}  />
+          {allowFileUpload && <ModeTab active={mode === 'file'} icon={Upload} label="Upload File" onClick={() => switchMode('file')} />}
         </div>
 
         {/* ── Email mode ─────────────────────────────────────────── */}
@@ -348,7 +348,7 @@ export function StatementUploader() {
         )}
 
         {/* ── File mode ──────────────────────────────────────────── */}
-        {mode === 'file' && (
+        {allowFileUpload && mode === 'file' && (
           <div className="flex flex-col gap-3">
             <p className="text-xs" style={{ color: 'var(--muted-foreground)', lineHeight: 1.6 }}>
               Upload an OPay account statement directly. The system will extract all
