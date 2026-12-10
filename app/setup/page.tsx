@@ -1,0 +1,51 @@
+import Link from 'next/link'
+import { createInitialOwner } from './actions'
+
+export const metadata = { title: "Initial owner setup | Joe's POS" }
+
+const errors: Record<string, string> = {
+  email: 'Only the configured initial owner email can use this setup.',
+  password: 'Use a password with at least 12 characters.',
+  match: 'The passwords do not match.',
+  config: 'Supabase Auth is not configured.',
+  exists: 'An account with this email already exists. Sign in or use password recovery.',
+  signup: 'Account setup could not be completed. Check Supabase Auth settings and try again.',
+}
+
+export default async function SetupPage({ searchParams }: { searchParams: Promise<{ error?: string; sent?: string }> }) {
+  const { error, sent } = await searchParams
+  return (
+    <div className="min-h-[100svh] flex items-center justify-center px-5 py-10" style={{ background: 'var(--background)' }}>
+      <div className="w-full max-w-[390px]">
+        <p className="text-xs font-semibold tracking-[0.14em] uppercase" style={{ color: 'var(--primary)' }}>Joe's POS</p>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight" style={{ color: 'var(--foreground)' }}>Initial owner setup</h1>
+        <p className="mt-1.5 text-sm" style={{ color: 'var(--muted-foreground)' }}>Create the first owner account. This setup accepts only the designated owner email.</p>
+        {sent === '1' ? (
+          <div className="mt-6 rounded-xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+            <p className="font-semibold">Check your email</p>
+            <p className="mt-2" style={{ color: 'var(--muted-foreground)' }}>If email confirmation is enabled, use the confirmation link sent to the owner address, then sign in as Owner / Admin.</p>
+            <Link className="inline-block mt-4 text-sm underline" href="/login">Return to sign in</Link>
+          </div>
+        ) : (
+          <form action={createInitialOwner} className="mt-6 rounded-xl p-5 space-y-4" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+            <div>
+              <label htmlFor="email" className="block text-xs font-medium mb-1.5">Owner email</label>
+              <input id="email" name="email" type="email" value="benjamingillespie290@gmail.com" readOnly className="w-full rounded-lg px-3 py-2.5 text-sm opacity-80" style={{ background: 'var(--secondary)', color: 'var(--foreground)', border: '1px solid var(--border)' }} />
+            </div>
+            <div>
+              <label htmlFor="password" className="block text-xs font-medium mb-1.5">Create password</label>
+              <input id="password" name="password" type="password" minLength={12} autoComplete="new-password" required className="w-full rounded-lg px-3 py-2.5 text-sm" style={{ background: 'var(--secondary)', color: 'var(--foreground)', border: '1px solid var(--border)' }} />
+            </div>
+            <div>
+              <label htmlFor="confirmation" className="block text-xs font-medium mb-1.5">Confirm password</label>
+              <input id="confirmation" name="confirmation" type="password" minLength={12} autoComplete="new-password" required className="w-full rounded-lg px-3 py-2.5 text-sm" style={{ background: 'var(--secondary)', color: 'var(--foreground)', border: '1px solid var(--border)' }} />
+            </div>
+            {error && <p role="alert" className="text-xs rounded-lg px-3 py-2" style={{ color: 'var(--destructive)', background: 'rgba(239,68,68,.08)' }}>{errors[error] ?? 'Setup failed.'}</p>}
+            <button type="submit" className="w-full rounded-lg py-2.5 text-sm font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Create owner account</button>
+          </form>
+        )}
+        <p className="mt-4 text-center text-xs" style={{ color: 'var(--muted-foreground)' }}><Link href="/login" className="underline">Back to sign in</Link></p>
+      </div>
+    </div>
+  )
+}
