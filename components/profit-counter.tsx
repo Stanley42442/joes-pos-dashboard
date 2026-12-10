@@ -13,7 +13,13 @@ export function ProfitCounter({ value, duration = 1600 }: ProfitCounterProps) {
   const frameRef               = useRef<number | null>(null)
 
   useEffect(() => {
-    if (value === 0) { setDisplay(0); return }
+    if (value === 0) {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = null
+      }
+      return
+    }
 
     const start = performance.now()
 
@@ -37,7 +43,7 @@ export function ProfitCounter({ value, duration = 1600 }: ProfitCounterProps) {
 
   return (
     <span className="tabular" suppressHydrationWarning>
-      {formatNaira(display)}
+      {formatNaira(value === 0 ? 0 : display)}
     </span>
   )
 }
