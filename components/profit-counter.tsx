@@ -1,49 +1,35 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { formatNaira } from '@/lib/format'
+import { naira } from '@/lib/format'
 
-interface ProfitCounterProps {
-  value:    number
-  duration?: number
-}
-
-export function ProfitCounter({ value, duration = 1600 }: ProfitCounterProps) {
-  const [display, setDisplay]  = useState(0)
-  const frameRef               = useRef<number | null>(null)
+export function ProfitCounter({ value, duration = 700 }: { value: number; duration?: number }) {
+  const [display, setDisplay] = useState(value)
+  const fromRef = useRef(0)
+  const frameRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (value === 0) {
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current)
-        frameRef.current = null
-      }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const from = fromRef.current
+    if (reduce || from === value) {
+      setDisplay(value)
+      fromRef.current = value
       return
     }
-
     const start = performance.now()
-
-    function tick(now: number) {
-      const elapsed  = now - start
-      const progress = Math.min(elapsed / duration, 1)
-      // Quartic ease-out: starts fast, decelerates dramatically at the end
-      const eased = 1 - Math.pow(1 - progress, 4)
-      setDisplay(eased * value)
-
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(tick)
-      } else {
-        setDisplay(value)
-      }
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / duration, 1)
+      const eased = 1 - Math.pow(1 - p, 4)
+      setDisplay(from + (value - from) * eased)
+      if (p < 1) frameRef.current = requestAnimationFrame(tick)
+      else fromRef.current = value
     }
-
     frameRef.current = requestAnimationFrame(tick)
-    return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current) }
+    return () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current)
+      fromRef.current = value
+    }
   }, [value, duration])
 
-  return (
-    <span className="tabular" suppressHydrationWarning>
-      {formatNaira(value === 0 ? 0 : display)}
-    </span>
-  )
+  return <span suppressHydrationWarning>{naira(display)}</span>
 }

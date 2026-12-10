@@ -4,62 +4,66 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * JOE'S POS — Lagos Gold Theme
- * Near-black backgrounds, amber gold accent, Barlow Condensed display numbers.
- * Light mode: warm cream surfaces with the same amber brand.
+ * JOE'S POS — "Night ledger"
+ * Ink surfaces, one amber accent reserved for money that is yours,
+ * monospaced tabular figures so naira columns line up like a ledger.
  */
 
 /* ── DARK (default) ──────────────────────────────────────────────── */
 :root {
-  --background:           #111315;
-  --card:                 #191C1F;
-  --secondary:            #22262A;
-  --muted:                #13171E;
-  --foreground:           #E8E7E3;
-  --card-foreground:      #EEEEF0;
-  --popover-foreground:   #EEEEF0;
-  --secondary-foreground: #EEEEF0;
-  --muted-foreground:     #969A9F;
-  --primary:              #C58A3A;
-  --primary-foreground:   #07080A;
-  --primary-dim:          rgba(197, 138, 58, 0.10);
-  --primary-border:       rgba(197, 138, 58, 0.20);
-  --accent:               #F59E0B;
-  --accent-foreground:    #07080A;
-  --destructive:          #EF4444;
-  --destructive-foreground: #EEEEF0;
-  --success:              #22C55E;
-  --popover:              #0C0E11;
-  --border:               #1B1F27;
-  --input:                #13171E;
-  --ring:                 #F59E0B;
-  --radius:               0.75rem;
+  --background:             #0E0F11;
+  --card:                   #16181B;
+  --secondary:              #1E2125;
+  --muted:                  #1E2125;
+  --foreground:             #ECEAE4;
+  --card-foreground:        #ECEAE4;
+  --popover:                #16181B;
+  --popover-foreground:     #ECEAE4;
+  --secondary-foreground:   #ECEAE4;
+  --muted-foreground:       #8F939A;
+  --primary:                #E3A443;
+  --primary-foreground:     #1A1205;
+  --primary-dim:            rgba(227, 164, 67, 0.12);
+  --primary-border:         rgba(227, 164, 67, 0.24);
+  --accent:                 #E3A443;
+  --accent-foreground:      #1A1205;
+  --destructive:            #F2665F;
+  --destructive-foreground: #ECEAE4;
+  --destructive-dim:        rgba(242, 102, 95, 0.10);
+  --success:                #4CC38A;
+  --success-dim:            rgba(76, 195, 138, 0.10);
+  --border:                 #262A2F;
+  --input:                  #262A2F;
+  --ring:                   #E3A443;
+  --radius:                 0.875rem;
 }
 
 /* ── LIGHT ───────────────────────────────────────────────────────── */
 .light {
-  --background:           #F5F1EA;
-  --card:                 #FEFCF8;
-  --secondary:            #EDE8DF;
-  --muted:                #EDE8DF;
-  --foreground:           #1A1610;
-  --card-foreground:      #1A1610;
-  --popover-foreground:   #1A1610;
-  --secondary-foreground: #1A1610;
-  --muted-foreground:     #7A7060;
-  --primary:              #D97706;
-  --primary-foreground:   #FFFFFF;
-  --primary-dim:          rgba(217, 119, 6, 0.10);
-  --primary-border:       rgba(217, 119, 6, 0.22);
-  --accent:               #D97706;
-  --accent-foreground:    #FFFFFF;
-  --destructive:          #DC2626;
+  --background:             #F5F2EC;
+  --card:                   #FFFFFF;
+  --secondary:              #ECE7DF;
+  --muted:                  #ECE7DF;
+  --foreground:             #17150F;
+  --card-foreground:        #17150F;
+  --popover:                #FFFFFF;
+  --popover-foreground:     #17150F;
+  --secondary-foreground:   #17150F;
+  --muted-foreground:       #6A6458;
+  --primary:                #9C5B07;
+  --primary-foreground:     #FFFFFF;
+  --primary-dim:            rgba(156, 91, 7, 0.09);
+  --primary-border:         rgba(156, 91, 7, 0.22);
+  --accent:                 #9C5B07;
+  --accent-foreground:      #FFFFFF;
+  --destructive:            #C2362F;
   --destructive-foreground: #FFFFFF;
-  --success:              #16A34A;
-  --popover:              #FEFCF8;
-  --border:               #DDD8CE;
-  --input:                #EDE8DF;
-  --ring:                 #D97706;
+  --destructive-dim:        rgba(194, 54, 47, 0.08);
+  --success:                #157A3C;
+  --success-dim:            rgba(21, 122, 60, 0.08);
+  --border:                 #E0DAD0;
+  --input:                  #E0DAD0;
+  --ring:                   #9C5B07;
 }
 
 @theme inline {
@@ -71,6 +75,7 @@
   --color-popover-foreground:   var(--popover-foreground);
   --color-primary:              var(--primary);
   --color-primary-foreground:   var(--primary-foreground);
+  --color-primary-soft:         var(--primary-dim);
   --color-secondary:            var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted:                var(--muted);
@@ -78,17 +83,19 @@
   --color-accent:               var(--accent);
   --color-accent-foreground:    var(--accent-foreground);
   --color-destructive:          var(--destructive);
+  --color-destructive-soft:     var(--destructive-dim);
   --color-success:              var(--success);
+  --color-success-soft:         var(--success-dim);
   --color-border:               var(--border);
   --color-input:                var(--input);
   --color-ring:                 var(--ring);
-  --font-headline:              var(--font-headline);
   --font-sans:                  var(--font-geist-sans);
   --font-mono:                  var(--font-geist-mono);
-  --radius-sm:                  calc(var(--radius) - 4px);
-  --radius-md:                  calc(var(--radius) - 2px);
+  --radius-sm:                  calc(var(--radius) - 6px);
+  --radius-md:                  calc(var(--radius) - 4px);
   --radius-lg:                  var(--radius);
   --radius-xl:                  calc(var(--radius) + 4px);
+  --ease-out-strong:            cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* ── Base ────────────────────────────────────────────────────────── */
@@ -102,84 +109,39 @@ html { background-color: var(--background); }
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-feature-settings: "rlig" 1, "calt" 1;
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── Tabular numbers ─────────────────────────────────────────────── */
-.tabular {
+/* Tabular figures for every number column */
+.tabular, .tnum {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum";
 }
 
-/* ── Amber glow (hero profit number) ─────────────────────────────── */
-.glow {
-  text-shadow: none;
-}
-
-.light .glow {
-  text-shadow:
-    0 0 40px rgba(217, 119, 6, 0.28),
-    0 0 15px rgba(217, 119, 6, 0.16),
-    0 0 4px  rgba(217, 119, 6, 0.08);
-}
-
-/* ── Card depth ──────────────────────────────────────────────────── */
-.card-raised {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.025),
-    0 1px 3px rgba(0, 0, 0, 0.18);
-}
-
-.light .card-raised {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.90),
-    0 1px 3px rgba(0, 0, 0, 0.07),
-    0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.card-accent { border-left: 3px solid var(--primary); }
-
-.card-hero {
-  border: 1px solid var(--primary-border);
-  box-shadow:
-    0 0 32px rgba(197, 138, 58, 0.025),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.light .card-hero {
-  box-shadow:
-    0 0 24px rgba(217, 119, 6, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.90);
-}
-
-/* ── Details / accordion ─────────────────────────────────────────── */
+/* Native <details> used for expandable rows */
 details summary::-webkit-details-marker { display: none; }
 details summary { list-style: none; }
+details[open] .details-chevron { transform: rotate(180deg); }
+.details-chevron { transition: transform 200ms var(--ease-out-strong); }
 
-/*
- * CRITICAL: Use .details-chevron class, NOT span:last-child.
- * span:last-child matches any span that's the last child in its
- * container — including provider label spans — causing them to
- * flip upside-down when the <details> is open.
- */
-details[open] summary .details-chevron { transform: rotate(180deg); }
-.details-chevron {
-  transition: transform 200ms ease;
-  display: inline-flex;
-  flex-shrink: 0;
-}
+/* Hide number spinners — the inputs carry their own ₦ / % affixes */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type='number'] { -moz-appearance: textfield; }
 
-/* ── Scrollbar ───────────────────────────────────────────────────── */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
 ::-webkit-scrollbar { width: 3px; height: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
-/* ── Bottom nav safe area ────────────────────────────────────────── */
-.pb-nav {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-}
+/* Space under content for the fixed tab bar */
+.pb-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 
-/* ── Micro-interactions ──────────────────────────────────────────── */
-.press { transition: transform 120ms ease, opacity 120ms ease; }
-.press:active { transform: scale(0.97); opacity: 0.85; }
+/* Press feedback */
+.press { transition: transform 120ms var(--ease-out-strong), opacity 120ms var(--ease-out-strong); }
+.press:active { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

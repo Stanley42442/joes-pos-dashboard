@@ -1,35 +1,36 @@
-import { getTransactions } from '@/lib/data'
-import { TransactionList } from '@/components/transaction-list'
-import { StatementUploader } from '@/components/statement-uploader'
 import { Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
+import { getLastPipelineRun, getProviderConfigs, getTransactions } from '@/lib/data'
 import { requireUser } from '@/lib/auth'
+import { TransactionList } from '@/components/transaction-list'
+import { UpdateDataSheet } from '@/components/update-data-sheet'
 
 interface HistoryPageProps {
   searchParams: Promise<{ date?: string; provider?: string }>
 }
 
-function LoadingSkeleton() {
+function LoadingRows() {
   return (
-    <div className="flex flex-col gap-2 mt-4">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton key={i} className="h-16 w-full rounded-xl" />
+    <ul className="mt-6 divide-y divide-border" aria-busy="true">
+      {Array.from({ length: 7 }).map((_, i) => (
+        <li key={i} className="flex items-center gap-4 py-4">
+          <span className="h-3 w-10 animate-pulse rounded bg-secondary" />
+          <span className="h-3 flex-1 animate-pulse rounded bg-secondary" />
+          <span className="h-3 w-16 animate-pulse rounded bg-secondary" />
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }
 
-async function TransactionData({
-  date,
-  provider,
-}: {
-  date: string
-  provider: string
-}) {
-  const transactions = await getTransactions(date, provider)
+async function TransactionData({ date, provider }: { date: string; provider: string }) {
+  const [transactions, providers] = await Promise.all([
+    getTransactions(date, provider),
+    getProviderConfigs().catch(() => []),
+  ])
   return (
     <TransactionList
       transactions={transactions}
+      providers={providers.map(p => ({ name: p.name, display_name: p.display_name, color: p.color }))}
       currentDate={date}
       currentProvider={provider}
     />
@@ -39,28 +40,22 @@ async function TransactionData({
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const { role } = await requireUser()
   const { date, provider } = await searchParams
-  const today    = new Date().toISOString().split('T')[0]
+  const today = new Date().toISOString().split('T')[0]
   const selected = date ?? today
-  const prov     = provider ?? 'all'
+  const prov = provider ?? 'all'
+  const lastRun = await getLastPipelineRun()
 
   return (
-    <div className="px-4 pt-10 pb-4">
-      {/* Header */}
-      <div className="mb-5">
-        <h1 className="text-xl font-bold" style={{ color: 'var(--foreground)' }}>
-          History
-        </h1>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-          Browse all processed transactions
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-xl px-5 pt-6 pb-10">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">History</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Every processed transaction</p>
+        </div>
+        <UpdateDataSheet role={role} lastRun={lastRun} trigger="import" />
+      </header>
 
-      {/* Statement import — collapsed by default to keep the transaction list front and centre */}
-      <div className="mb-4">
-        <StatementUploader allowFileUpload={role === 'owner'} />
-      </div>
-
-      <Suspense fallback={<LoadingSkeleton />}>
+      <Suspense key={`${selected}-${prov}`} fallback={<LoadingRows />}>
         <TransactionData date={selected} provider={prov} />
       </Suspense>
     </div>

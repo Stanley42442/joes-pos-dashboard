@@ -1,111 +1,37 @@
 'use client'
 
-/**
- * PeriodSummary — client component that owns the Day / Week / Month
- * tab state on the home page, with prev/next navigation arrows.
- */
-
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { ProfitCounter } from '@/components/profit-counter'
-import { formatNaira }   from '@/lib/format'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ProfitCounter } from '@/components/profit-counter'
+import { naira, nairaCompact, titleCase } from '@/lib/format'
+import type { TransactionType } from '@/lib/types'
 
 type Period = 'day' | 'week' | 'month'
 
-interface Summary {
-  total_profit:      number
-  total_volume:      number
-  transaction_count: number
-  label:             string
-  start:             string   // YYYY-MM-DD
-  end:               string   // YYYY-MM-DD
+export interface TypeBreakdown {
+  type: TransactionType
+  count: number
+  profit: number
 }
 
-const TABS: { value: Period; display: string }[] = [
-  { value: 'day',   display: 'Day'   },
-  { value: 'week',  display: 'Week'  },
-  { value: 'month', display: 'Month' },
+interface Summary {
+  total_profit: number
+  total_volume: number
+  transaction_count: number
+}
+
+const TABS: { value: Period; label: string }[] = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
 ]
 
-// ── Date math helpers ─────────────────────────────────────────────
-
-function todayWAT(): string {
-  // Nigeria is UTC+1 — compute local date
-  const d = new Date(Date.now() + 60 * 60 * 1000)
-  return d.toISOString().split('T')[0]
-}
-
-/** Add `delta` days to a YYYY-MM-DD string */
-function shiftDay(iso: string, delta: number): string {
-  const d = new Date(iso + 'T12:00:00Z')
-  d.setUTCDate(d.getUTCDate() + delta)
-  return d.toISOString().split('T')[0]
-}
-
-/** Add `delta` weeks (move anchor date by 7 days) */
-function shiftWeek(anchor: string, delta: number): string {
-  return shiftDay(anchor, delta * 7)
-}
-
-/** Add `delta` months to a YYYY-MM string, return YYYY-MM */
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split('-').map(Number)
-  const d = new Date(y, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
-// ── Subtitle formatting ───────────────────────────────────────────
-
-function fmt(iso: string, opts: Intl.DateTimeFormatOptions): string {
-  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-NG', opts)
-}
-
-function subtitleFor(period: Period, anchor: string): string {
-  if (period === 'day') {
-    return fmt(anchor, { weekday: 'long', day: 'numeric', month: 'long' })
-  }
-  if (period === 'week') {
-    // anchor = Monday of the week
-    const end = shiftDay(anchor, 6)
-    return `${fmt(anchor, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short' })}`
-  }
-  // month: anchor is already YYYY-MM-01
-  return fmt(anchor, { month: 'long', year: 'numeric' })
-}
-
-function labelFor(period: Period): string {
-  if (period === 'day')   return 'Day'
-  if (period === 'week')  return 'Week'
-  return 'Month'
-}
-
-// ── Compute anchor for "this period" ─────────────────────────────
-
-function currentAnchor(period: Period): string {
-  const today = todayWAT()
-  if (period === 'day') return today
-  if (period === 'week') {
-    const d = new Date(today + 'T12:00:00Z')
-    const day = d.getUTCDay()  // 0=Sun
-    const diff = day === 0 ? -6 : 1 - day
-    d.setUTCDate(d.getUTCDate() + diff)
-    return d.toISOString().split('T')[0]
-  }
-  // month
-  return today.slice(0, 7) + '-01'
-}
-
-function isFuture(period: Period, anchor: string): boolean {
-  const current = currentAnchor(period)
-  return anchor > current
-}
-
-// ── Main component ────────────────────────────────────────────────
-
-export function PeriodSummary() {
-  const [period,  setPeriod]  = useState<Period>('day')
-  const [anchor,  setAnchor]  = useState<string>(() => currentAnchor('day'))
+export function PeriodSummary({ todayByType }: { todayByType: TypeBreakdown[] }) {
+  const [period, setPeriod] = useState<Period>('day')
+  const [anchor, setAnchor] = useState<string>(() => currentAnchor('day'))
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [previous, setPrevious] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(true)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -113,15 +39,14 @@ export function PeriodSummary() {
     abortRef.current?.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
-
+    const get = (anchor: string) =>
+      fetch(`/api/summary?period=${p}&anchor=${anchor}`, { signal: ctrl.signal, cache: 'no-store' }).then(r =>
+        r.ok ? (r.json() as Promise<Summary>) : null,
+      )
     try {
-      const res  = await fetch(`/api/summary?period=${p}&anchor=${a}`, {
-        signal: ctrl.signal,
-        cache: 'no-store',
-      })
-      if (!res.ok) return
-      const data = await res.json()
-      setSummary(data)
+      const [cur, prev] = await Promise.all([get(a), get(shift(p, a, -1))])
+      setSummary(cur)
+      setPrevious(prev)
     } catch (e: unknown) {
       if (e instanceof Error && e.name !== 'AbortError') console.error(e)
     } finally {
@@ -129,8 +54,7 @@ export function PeriodSummary() {
     }
   }, [])
 
-  // Reset anchor when period changes
-  const handlePeriod = (p: Period) => {
+  const choosePeriod = (p: Period) => {
     const a = currentAnchor(p)
     setPeriod(p)
     setAnchor(a)
@@ -139,163 +63,186 @@ export function PeriodSummary() {
   }
 
   const navigate = (dir: -1 | 1) => {
-    let next: string
-    if (period === 'day')   next = shiftDay(anchor, dir)
-    else if (period === 'week') next = shiftWeek(anchor, dir)
-    else {
-      const ym = anchor.slice(0, 7)
-      next = shiftMonth(ym, dir) + '-01'
-    }
-    if (dir === 1 && isFuture(period, next)) return  // block future
+    const next = shift(period, anchor, dir)
+    if (dir === 1 && next > currentAnchor(period)) return
     setAnchor(next)
     setLoading(true)
     fetchSummary(period, next)
   }
 
   useEffect(() => {
-    // Start the initial fetch after the effect completes so synchronous effect
-    // execution never triggers React state updates.
-    const frame = window.requestAnimationFrame(() => {
-      void fetchSummary(period, anchor)
-    })
+    const frame = window.requestAnimationFrame(() => void fetchSummary(period, anchor))
     return () => window.cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const profit = summary?.total_profit      ?? 0
-  const volume = summary?.total_volume      ?? 0
-  const txns   = summary?.transaction_count ?? 0
-  const isCurrentPeriod = anchor === currentAnchor(period)
+  const profit = summary?.total_profit ?? 0
+  const volume = summary?.total_volume ?? 0
+  const txns = summary?.transaction_count ?? 0
+  const isCurrent = anchor === currentAnchor(period)
+  const empty = !loading && txns === 0
+  const delta = previous ? profit - previous.total_profit : null
+  const showBreakdown = period === 'day' && isCurrent && todayByType.length > 0 && !empty
+  const breakdownTotal = todayByType.reduce((s, r) => s + r.profit, 0)
 
   return (
     <>
-      {/* ── Period tabs ─────────────────────────────────────── */}
-      <div
-        className="flex rounded-xl p-0.5 mb-4"
-        style={{ background: 'var(--secondary)', border: '1px solid var(--border)' }}
-      >
-        {TABS.map(tab => {
-          const active = tab.value === period
-          return (
+      {/* Period */}
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <div className="flex rounded-full bg-secondary p-1" role="tablist" aria-label="Period">
+          {TABS.map(tab => (
             <button
               key={tab.value}
-              onClick={() => handlePeriod(tab.value)}
-              className="flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition-all"
-              style={{
-                background: active ? 'var(--primary)'             : 'transparent',
-                color:      active ? 'var(--primary-foreground)'  : 'var(--muted-foreground)',
-                boxShadow:  active ? '0 1px 4px rgba(0,0,0,0.25)' : 'none',
-              }}
+              role="tab"
+              aria-selected={tab.value === period}
+              onClick={() => choosePeriod(tab.value)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                tab.value === period ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
+              }`}
             >
-              {tab.display}
+              {tab.label}
             </button>
-          )
-        })}
+          ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => navigate(-1)}
+            aria-label="Previous period"
+            className="rounded-full p-2 text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            onClick={() => navigate(1)}
+            disabled={isCurrent}
+            aria-label="Next period"
+            className="rounded-full p-2 text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
 
-      {/* ── Period navigator ─────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-3 px-1">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-1.5 rounded-lg transition-opacity"
-          style={{ color: 'var(--muted-foreground)', background: 'var(--secondary)' }}
-          aria-label="Previous period"
-        >
-          <ChevronLeft size={16} />
-        </button>
-
-        <span className="text-xs font-medium" style={{ color: 'var(--foreground)' }}>
-          {subtitleFor(period, anchor)}
-        </span>
-
-        <button
-          onClick={() => navigate(1)}
-          disabled={isCurrentPeriod}
-          className="p-1.5 rounded-lg transition-opacity"
-          style={{
-            color:      isCurrentPeriod ? 'var(--border)' : 'var(--muted-foreground)',
-            background: 'var(--secondary)',
-            cursor:     isCurrentPeriod ? 'not-allowed' : 'pointer',
-          }}
-          aria-label="Next period"
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-
-      {/* ── Profit hero ─────────────────────────────────────── */}
-      <div
-        className="rounded-2xl p-6 mb-5 flex flex-col items-center text-center card-hero card-raised"
-        style={{
-          background:  'var(--card)',
-          opacity:     loading ? 0.65 : 1,
-          transition:  'opacity 0.15s ease',
-        }}
-      >
-        <p
-          className="text-[10px] font-semibold tracking-[0.22em] uppercase mb-2"
-          style={{ color: 'var(--muted-foreground)' }}
-        >
-          {labelFor(period)}&apos;s Profit
+      {/* Hero */}
+      <section className={`mt-7 transition-opacity duration-150 ${loading ? 'opacity-50' : ''}`} aria-live="polite">
+        <p className="text-sm text-muted-foreground">
+          Profit · <span className="text-foreground">{rangeLabel(period, anchor)}</span>
         </p>
-
-        <div
-          className="glow tabular leading-none"
-          style={{
-            fontFamily:    'var(--font-headline)',
-            fontWeight:    800,
-            fontSize:      'clamp(3.4rem, 14vw, 5.2rem)',
-            color:         'var(--primary)',
-            letterSpacing: '-0.01em',
-          }}
+        <p
+          className={`tabular mt-2 font-mono text-[56px] leading-none font-semibold tracking-[-0.04em] sm:text-7xl ${
+            empty ? 'text-muted-foreground' : 'text-primary'
+          }`}
         >
           <ProfitCounter value={profit} />
-        </div>
+        </p>
 
-        {!loading && txns === 0 && (
-          <p
-            className="mt-3 text-[11px] px-4 py-2 rounded-lg"
-            style={{ color: 'var(--muted-foreground)', background: 'var(--secondary)' }}
-          >
-            {isCurrentPeriod && period === 'day'
-              ? 'Waiting for today\u2019s settlements\u2026'
-              : 'No transactions in this period.'}
+        {empty ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {isCurrent && period === 'day' ? 'Waiting for today’s settlements.' : 'No transactions in this period.'}
           </p>
+        ) : delta !== null && !loading && !(isCurrent && period !== 'day') ? (
+          <p className={`mt-3 text-sm ${delta >= 0 ? 'text-success' : 'text-destructive'}`}>
+            {delta >= 0 ? '↑' : '↓'} {naira(Math.abs(delta))}{' '}
+            <span className="text-muted-foreground">
+              {delta >= 0 ? 'more' : 'less'} than {previousLabel(period)}
+            </span>
+          </p>
+        ) : (
+          <p className="mt-3 text-sm text-transparent select-none">—</p>
         )}
-      </div>
 
-      {/* ── Stat chips ──────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-2.5 mb-5">
-        {[
-          { label: 'Volume',  value: formatNaira(volume)   },
-          { label: 'Txns',    value: txns.toString()       },
-          { label: 'Profit',  value: formatNaira(profit), highlight: true },
-        ].map(({ label, value, highlight }) => (
-          <div
-            key={label}
-            className="rounded-xl p-3 flex flex-col gap-1 card-raised"
-            style={{
-              background: highlight ? 'var(--primary-dim)' : 'var(--card)',
-              border:     highlight ? '1px solid var(--primary-border)' : '1px solid var(--border)',
-              opacity:    loading ? 0.65 : 1,
-              transition: 'opacity 0.15s ease',
-            }}
-          >
-            <p
-              className="text-[9px] font-semibold uppercase tracking-widest"
-              style={{ color: highlight ? 'var(--primary)' : 'var(--muted-foreground)' }}
-            >
-              {label}
-            </p>
-            <p
-              className="text-xs font-bold tabular leading-tight"
-              style={{ color: highlight ? 'var(--primary)' : 'var(--foreground)' }}
-            >
-              {loading ? '—' : value}
-            </p>
+        <dl className="mt-6 grid grid-cols-2 border-y border-border">
+          <div className="py-3.5 pr-4">
+            <dt className="text-xs text-muted-foreground">Volume handled</dt>
+            <dd className="tabular mt-1 font-mono text-lg font-medium">{loading ? '—' : nairaCompact(volume)}</dd>
           </div>
-        ))}
-      </div>
+          <div className="border-l border-border py-3.5 pl-4">
+            <dt className="text-xs text-muted-foreground">Transactions</dt>
+            <dd className="tabular mt-1 font-mono text-lg font-medium">{loading ? '—' : txns.toLocaleString('en-NG')}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Breakdown — today only */}
+      {showBreakdown && (
+        <section className="mt-9">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold">Where the profit came from</h2>
+            <Link href="/terminals" className="text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
+              By terminal →
+            </Link>
+          </div>
+
+          <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full">
+            {todayByType.map((t, i) => (
+              <span
+                key={t.type}
+                className="h-full bg-primary"
+                style={{ width: `${(t.profit / breakdownTotal) * 100}%`, opacity: Math.max(0.25, 1 - i * 0.15) }}
+              />
+            ))}
+          </div>
+
+          <ul className="mt-4 divide-y divide-border">
+            {todayByType.map((t, i) => (
+              <li key={t.type} className="flex items-center gap-3 py-3">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-primary" style={{ opacity: Math.max(0.25, 1 - i * 0.15) }} />
+                <span className="min-w-0 flex-1 text-sm">{titleCase(t.type)}</span>
+                <span className="tabular font-mono text-xs text-muted-foreground">{t.count}×</span>
+                <span className="tabular w-24 text-right font-mono text-sm font-medium">{naira(t.profit)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
+}
+
+// ── Date helpers (Nigeria is UTC+1) ─────────────────────────────────
+
+function todayWAT(): string {
+  return new Date(Date.now() + 60 * 60 * 1000).toISOString().split('T')[0]
+}
+
+function shiftDay(iso: string, delta: number): string {
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + delta)
+  return d.toISOString().split('T')[0]
+}
+
+function shift(period: Period, anchor: string, dir: number): string {
+  if (period === 'day') return shiftDay(anchor, dir)
+  if (period === 'week') return shiftDay(anchor, dir * 7)
+  const [y, m] = anchor.split('-').map(Number)
+  const d = new Date(y, m - 1 + dir, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
+
+function currentAnchor(period: Period): string {
+  const today = todayWAT()
+  if (period === 'day') return today
+  if (period === 'week') {
+    const d = new Date(today + 'T12:00:00Z')
+    const day = d.getUTCDay()
+    d.setUTCDate(d.getUTCDate() + (day === 0 ? -6 : 1 - day))
+    return d.toISOString().split('T')[0]
+  }
+  return today.slice(0, 7) + '-01'
+}
+
+function fmt(iso: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-NG', opts)
+}
+
+function rangeLabel(period: Period, anchor: string): string {
+  if (period === 'day') return fmt(anchor, { weekday: 'long', day: 'numeric', month: 'long' })
+  if (period === 'week') {
+    return `${fmt(anchor, { day: 'numeric', month: 'short' })} – ${fmt(shiftDay(anchor, 6), { day: 'numeric', month: 'short' })}`
+  }
+  return fmt(anchor, { month: 'long', year: 'numeric' })
+}
+
+function previousLabel(period: Period): string {
+  return period === 'day' ? 'the day before' : period === 'week' ? 'the week before' : 'the month before'
 }

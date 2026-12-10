@@ -2,77 +2,48 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Monitor, Clock, Settings, LogOut } from 'lucide-react'
+import { Clock3, Home, MonitorSmartphone, SlidersHorizontal } from 'lucide-react'
 import type { PosRole } from '@/lib/auth'
-import { signOut } from '@/app/logout/actions'
 
 const tabs = [
-  { href: '/',          label: 'Home',      Icon: LayoutDashboard },
-  { href: '/terminals', label: 'Terminals', Icon: Monitor         },
-  { href: '/history',   label: 'History',   Icon: Clock           },
-  { href: '/settings',  label: 'Settings',  Icon: Settings        },
+  { href: '/',          label: 'Home',      Icon: Home },
+  { href: '/terminals', label: 'Terminals', Icon: MonitorSmartphone },
+  { href: '/history',   label: 'History',   Icon: Clock3 },
+  { href: '/settings',  label: 'Settings',  Icon: SlidersHorizontal },
 ]
 
 export function BottomNav({ role }: { role: PosRole }) {
   const pathname = usePathname()
-  const visibleTabs = role === 'owner' ? tabs : tabs.filter(tab => tab.href !== '/settings')
+  const visible = role === 'owner' ? tabs : tabs.filter(t => t.href !== '/settings')
 
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-50"
-      style={{
-        background:           'var(--background)',
-        borderTop:            '1px solid var(--border)',
-        paddingBottom:        'env(safe-area-inset-bottom)',
-      }}
-    >
-      <ul className="flex h-[4.25rem] items-stretch">
-        {visibleTabs.map(({ href, label, Icon }) => {
-          const active = pathname === href
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <ul className="mx-auto flex h-16 max-w-xl items-stretch">
+        {visible.map(({ href, label, Icon }) => {
+          const active = href === '/' ? pathname === '/' : pathname.startsWith(href)
           return (
-            <li key={href} className="flex-1 relative">
-              {/* Amber pip above active icon */}
-              {active && (
-                <span
-                  className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full"
-                  style={{
-                    width:      '28px',
-                    height:     '2px',
-                    background: 'var(--primary)',
-                    
-                  }}
-                />
-              )}
-
-              {/* prefetch={true} eagerly fetches RSC payloads for all nav tabs on mount */}
+            <li key={href} className="flex-1">
               <Link
                 href={href}
-                prefetch={true}
-                className="flex h-full flex-col items-center justify-center gap-1 select-none"
-                style={{
-                  color:      active ? 'var(--primary)' : 'var(--muted-foreground)',
-                  transition: 'color 150ms ease',
-                }}
+                prefetch
+                aria-current={active ? 'page' : undefined}
+                className={`flex h-full flex-col items-center justify-center gap-1 select-none transition-colors duration-150 ${
+                  active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
-                <Icon
-                  size={20}
-                  strokeWidth={active ? 2.5 : 1.8}
-                />
                 <span
-                  className="text-[10px] font-medium tracking-wide"
-                  style={{ opacity: active ? 1 : 0.7 }}
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                    active ? 'bg-primary-soft text-primary' : ''
+                  }`}
                 >
-                  {label}
+                  <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
                 </span>
+                <span className="text-[11px] font-medium whitespace-nowrap">{label}</span>
               </Link>
             </li>
           )
         })}
       </ul>
-      <div className="absolute right-3 -top-8 flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px]" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>
-        <span>{role === 'owner' ? 'Owner / Admin' : 'Worker'}</span>
-        <form action={signOut}><button type="submit" aria-label="Sign out" className="inline-flex items-center gap-1"><LogOut size={12} /> Sign out</button></form>
-      </div>
     </nav>
   )
 }
