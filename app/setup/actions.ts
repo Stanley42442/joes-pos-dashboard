@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSupabaseClient } from '@/lib/supabase-server'
 import { getAuthRequestHeaders, getPublicSiteUrl } from '@/lib/public-site-url'
+import { getOwnerSetupStatus } from '@/lib/owner-setup'
 
 const OWNER_EMAIL = 'benjamingillespie290@gmail.com'
 
@@ -32,25 +33,6 @@ async function getOwnerAuthClient(url: string, anonKey: string, siteUrl: string)
   })
 }
 
-async function getExistingOwnerStatus() {
-  const admin = getSupabaseClient({ requestPath: '/setup' })
-  const { data: roleRow, error: roleError } = await admin
-    .from('user_roles')
-    .select('user_id, role')
-    .eq('email', OWNER_EMAIL)
-    .maybeSingle()
-
-  if (roleError) return 'lookup-error' as const
-  if (!roleRow) return 'missing' as const
-  if (roleRow.role !== 'owner') return 'lookup-error' as const
-
-  const { data, error } = await admin.auth.admin.getUserById(roleRow.user_id)
-  if (error || !data.user || data.user.email?.toLowerCase() !== OWNER_EMAIL) {
-    return 'lookup-error' as const
-  }
-  return data.user.email_confirmed_at ? 'confirmed' as const : 'pending' as const
-}
-
 export async function createInitialOwner(formData: FormData) {
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
   const password = String(formData.get('password') ?? '')
@@ -64,7 +46,7 @@ export async function createInitialOwner(formData: FormData) {
   if (!config) redirect('/setup?error=config')
 
   // Never re-run signup for an account that the database trigger already created.
-  const existingOwner = await getExistingOwnerStatus()
+  const existingOwner = await getOwnerSetupStatus()
   if (existingOwner === 'confirmed') redirect('/setup?error=ready')
   if (existingOwner === 'pending') redirect('/setup?error=pending')
   if (existingOwner === 'lookup-error') redirect('/setup?error=lookup')
@@ -99,7 +81,7 @@ export async function resendOwnerConfirmation() {
   const config = getAuthConfig()
   if (!config) redirect('/setup?error=config')
 
-  const existingOwner = await getExistingOwnerStatus()
+  const existingOwner = await getOwnerSetupStatus()
   if (existingOwner === 'confirmed') redirect('/setup?error=ready')
   if (existingOwner === 'missing') redirect('/setup?error=missing')
   if (existingOwner === 'lookup-error') redirect('/setup?error=lookup')
