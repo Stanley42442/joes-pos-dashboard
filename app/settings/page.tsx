@@ -177,7 +177,7 @@ export default async function SettingsPage({
                 <span className={`h-2 w-2 rounded-full ${ok ? 'bg-success' : 'bg-destructive'}`} />
                 <span className="capitalize">{ok ? 'Completed' : lastRun.status}</span>
               </span>
-              <span className="tabular font-mono text-sm text-muted-foreground">
+              <span className="tabular font-mono text-sm text-primary">
                 {new Date(lastRun.triggered_at).toLocaleString('en-NG', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
@@ -231,7 +231,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3.5">
       <span className="text-[15px]">{label}</span>
-      <span className="tabular font-mono text-sm text-muted-foreground">{value}</span>
+      <span className="tabular font-mono text-sm font-medium text-primary">{value}</span>
     </div>
   )
 }
@@ -244,10 +244,10 @@ function InlineNumber({
   return (
     <label className="flex items-center justify-between gap-3 px-4 py-3">
       <span className="text-[15px]">{label}</span>
-      <span className="flex items-center gap-1 rounded-lg bg-secondary px-2.5 py-1.5 font-mono text-sm focus-within:ring-1 focus-within:ring-primary">
-        {prefix && <span className="text-muted-foreground">{prefix}</span>}
-        <input type="number" name={name} defaultValue={value} step={step} min="0" className="tabular w-20 bg-transparent text-right outline-none" />
-        {suffix && <span className="text-muted-foreground">{suffix}</span>}
+      <span className="flex items-center gap-1 font-mono text-sm text-primary">
+        {prefix && <span className="text-primary">{prefix}</span>}
+        <input type="number" name={name} defaultValue={value} step={step} min="0" className="tabular w-20 bg-transparent text-right text-primary outline-none" />
+        {suffix && <span className="text-primary">{suffix}</span>}
       </span>
     </label>
   )

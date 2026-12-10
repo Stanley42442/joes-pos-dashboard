@@ -265,6 +265,18 @@ export interface ProviderSettings {
   notes: string | null
 }
 
+export async function getProviderSettings(providerName: string): Promise<ProviderSettings | null> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
+    .from('provider_settings')
+    .select('*')
+    .eq('provider_name', providerName)
+    .maybeSingle()
+
+  if (error) throw new Error(`getProviderSettings[${providerName}]: ${error.message}`)
+  return data as ProviderSettings | null
+}
+
 export async function getAllProviderSettings(): Promise<ProviderSettings[]> {
   const supabase = getSupabaseClient()
 

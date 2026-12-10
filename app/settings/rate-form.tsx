@@ -55,11 +55,11 @@ export function RateForm({
         <div className="mt-4 rounded-2xl bg-card p-4">
           {w.type === 'tiered' ? (
             <>
-              <p className="text-[15px] leading-9">
+              <p className="text-[15px] leading-7">
                 You charge <Num name="withdrawal_customer_charge_per_tier" prefix="₦" value={w.perTier} onValue={v => setW({ ...w, perTier: v })} /> for every{' '}
                 <Num name="withdrawal_tier_step" prefix="₦" wide value={w.step} onValue={v => setW({ ...w, step: v })} /> withdrawn.
               </p>
-              <p className="mt-1 text-[15px] leading-9">
+              <p className="mt-1 text-[15px] leading-7">
                 {providerLabel} takes <Num name="withdrawal_provider_fee_percentage" suffix="%" step="0.001" value={w.feePct} onValue={v => setW({ ...w, feePct: v })} />, capped at{' '}
                 <Num name="withdrawal_provider_fee_flat" prefix="₦" value={w.cap} onValue={v => setW({ ...w, cap: v })} />
                 <span className="text-xs text-muted-foreground"> (0 = no cap)</span>
@@ -70,10 +70,10 @@ export function RateForm({
             </>
           ) : (
             <>
-              <p className="text-[15px] leading-9">
+              <p className="text-[15px] leading-7">
                 You charge <Num name="withdrawal_customer_charge" prefix="₦" value={w.flatCharge} onValue={v => setW({ ...w, flatCharge: v })} /> per withdrawal.
               </p>
-              <p className="mt-1 text-[15px] leading-9">
+              <p className="mt-1 text-[15px] leading-7">
                 {providerLabel} takes <Num name="withdrawal_provider_fee" prefix="₦" value={w.flatFee} onValue={v => setW({ ...w, flatFee: v })} /> each time.
               </p>
               <input type="hidden" name="withdrawal_customer_charge_per_tier" value={w.perTier} />
@@ -116,16 +116,16 @@ export function RateForm({
           {VAS.map(v => (
             <label key={v.name} className="flex items-center justify-between gap-2 bg-card px-4 py-3">
               <span className="text-sm">{v.label}</span>
-              <span className="flex items-center font-mono text-sm">
+              <span className="flex items-center font-mono text-sm text-primary">
                 <input
                   type="number"
                   name={v.name}
                   step="0.001"
                   min="0"
                   defaultValue={pct(s[v.name])}
-                  className="tabular w-14 bg-transparent text-right outline-none"
+                  className="tabular w-14 bg-transparent text-right text-primary outline-none"
                 />
-                <span className="text-muted-foreground">%</span>
+                <span className="text-primary">%</span>
               </span>
             </label>
           ))}
@@ -168,19 +168,19 @@ function FeeSection({
       <div className="mt-3 rounded-2xl bg-card p-4">
         {/* Both modes stay in the form so switching never wipes the other mode's values */}
         <div className={type === 'flat' ? '' : 'hidden'}>
-          <p className="text-[15px] leading-9">
+          <p className="text-[15px] leading-7">
             You charge <Num name={n('customer_charge')} prefix="₦" defaultValue={v('customer_charge')} /> per {kind}.
           </p>
-          <p className="mt-1 text-[15px] leading-9">
+          <p className="mt-1 text-[15px] leading-7">
             {providerLabel} takes <Num name={n('provider_fee')} prefix="₦" defaultValue={v('provider_fee')} /> each time.
           </p>
         </div>
         <div className={type === 'tiered' ? '' : 'hidden'}>
-          <p className="text-[15px] leading-9">
+          <p className="text-[15px] leading-7">
             You charge <Num name={n('customer_charge_per_tier')} prefix="₦" defaultValue={v('customer_charge_per_tier')} /> for every{' '}
             <Num name={n('tier_step')} prefix="₦" wide defaultValue={v('tier_step') || 5000} />.
           </p>
-          <p className="mt-1 text-[15px] leading-9">
+          <p className="mt-1 text-[15px] leading-7">
             {providerLabel} takes <Num name={n('provider_fee_percentage')} suffix="%" step="0.001" defaultValue={pct(v('provider_fee_percentage'))} />, capped at{' '}
             <Num name={n('provider_fee_flat')} prefix="₦" defaultValue={v('provider_fee_flat')} />
             <span className="text-xs text-muted-foreground"> (0 = no cap)</span>
@@ -230,8 +230,8 @@ function Num({
   wide?: boolean
 }) {
   return (
-    <span className="inline-flex items-center rounded-lg bg-secondary px-2 align-middle font-mono text-sm leading-8 focus-within:ring-1 focus-within:ring-primary">
-      {prefix && <span className="text-muted-foreground">{prefix}</span>}
+    <span className="inline-flex items-center inline-flex items-center gap-0.5 px-0.5 align-middle font-mono text-sm leading-7 text-primary">
+      {prefix && <span className="text-primary">{prefix}</span>}
       <input
         type="number"
         name={name}
@@ -240,9 +240,9 @@ function Num({
         {...(onValue
           ? { value, onChange: e => onValue(Number(e.target.value) || 0) }
           : { defaultValue })}
-        className={`tabular bg-transparent text-right text-foreground outline-none ${wide ? 'w-16' : 'w-12'}`}
+        className={`tabular bg-transparent text-right text-primary outline-none ${wide ? 'w-16' : 'w-12'}`}
       />
-      {suffix && <span className="text-muted-foreground">{suffix}</span>}
+      {suffix && <span className="text-primary">{suffix}</span>}
     </span>
   )
 }

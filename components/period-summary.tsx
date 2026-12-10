@@ -27,12 +27,18 @@ const TABS: { value: Period; label: string }[] = [
   { value: 'month', label: 'Month' },
 ]
 
-export function PeriodSummary({ todayByType }: { todayByType: TypeBreakdown[] }) {
+export function PeriodSummary({
+  todayByType,
+  initialSummary,
+}: {
+  todayByType: TypeBreakdown[]
+  initialSummary: Summary
+}) {
   const [period, setPeriod] = useState<Period>('day')
   const [anchor, setAnchor] = useState<string>(() => currentAnchor('day'))
-  const [summary, setSummary] = useState<Summary | null>(null)
+  const [summary, setSummary] = useState<Summary | null>(initialSummary)
   const [previous, setPrevious] = useState<Summary | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
   const fetchSummary = useCallback(async (p: Period, a: string) => {
@@ -45,12 +51,14 @@ export function PeriodSummary({ todayByType }: { todayByType: TypeBreakdown[] })
       )
     try {
       const [cur, prev] = await Promise.all([get(a), get(shift(p, a, -1))])
-      setSummary(cur)
-      setPrevious(prev)
+      if (!ctrl.signal.aborted) {
+        setSummary(cur)
+        setPrevious(prev)
+      }
     } catch (e: unknown) {
       if (e instanceof Error && e.name !== 'AbortError') console.error(e)
     } finally {
-      setLoading(false)
+      if (!ctrl.signal.aborted) setLoading(false)
     }
   }, [])
 
@@ -71,8 +79,22 @@ export function PeriodSummary({ todayByType }: { todayByType: TypeBreakdown[] })
   }
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => void fetchSummary(period, anchor))
-    return () => window.cancelAnimationFrame(frame)
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    const previousAnchor = shift('day', anchor, -1)
+    fetch(`/api/summary?period=day&anchor=${previousAnchor}`, {
+      signal: ctrl.signal,
+      cache: 'no-store',
+    })
+      .then(response => response.ok ? response.json() as Promise<Summary> : null)
+      .then(result => {
+        if (!ctrl.signal.aborted) setPrevious(result)
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') console.error(error)
+      })
+    return () => ctrl.abort()
+    // Initial summary is server-provided; only fetch the comparison period.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

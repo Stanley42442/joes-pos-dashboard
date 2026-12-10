@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { requireOwner } from '@/lib/auth'
-import { getAllProviderSettings, getProviderConfigs } from '@/lib/data'
+import { getProviderSettings, getProviderConfigs } from '@/lib/data'
 import { CopyButton } from '@/components/copy-button'
 import { SubmitButton } from '@/components/submit-button'
 import { RateForm } from '../../rate-form'
@@ -25,11 +25,10 @@ export default async function ProviderPage({
 }) {
   await requireOwner()
   const [{ name }, { saved }] = await Promise.all([params, searchParams])
-  const [providers, allSettings] = await Promise.all([getProviderConfigs(), getAllProviderSettings()])
+  const [providers, settings] = await Promise.all([getProviderConfigs(), getProviderSettings(name)])
   const provider = providers.find(p => p.name === name)
   if (!provider) notFound()
-  const settings = allSettings.find(s => s.provider_name === name)
-
+  
   const supabaseUrl = process.env.SUPABASE_URL ?? ''
   const webhookUrl =
     provider.parsing_strategy === 'webhook' && provider.name === 'moniepoint' && supabaseUrl

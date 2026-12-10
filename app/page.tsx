@@ -23,6 +23,14 @@ export default async function HomePage() {
     }
   }
   const todayByType = [...byType.values()].filter(r => r.profit > 0).sort((a, b) => b.profit - a.profit)
+  const initialSummary = terminals.reduce(
+    (sum, terminal) => ({
+      total_profit: sum.total_profit + terminal.total_profit,
+      total_volume: sum.total_volume + terminal.total_volume,
+      transaction_count: sum.transaction_count + terminal.transaction_count,
+    }),
+    { total_profit: 0, total_volume: 0, transaction_count: 0 },
+  )
 
   return (
     <div className="mx-auto w-full max-w-xl px-5 pt-6 pb-10">
@@ -34,7 +42,7 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <PeriodSummary todayByType={todayByType} />
+      <PeriodSummary todayByType={todayByType} initialSummary={initialSummary} />
     </div>
   )
 }

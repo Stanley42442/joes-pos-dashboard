@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useRef } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useCallback, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Transaction } from '@/lib/types'
 import { formatNaira, naira, titleCase, watTime } from '@/lib/format'
@@ -19,20 +19,49 @@ interface TransactionListProps {
   currentProvider: string
 }
 
-export function TransactionList({ transactions, providers, currentDate, currentProvider }: TransactionListProps) {
-  const router = useRouter()
+export function TransactionList({ transactions: initialTransactions, providers, currentDate: initialDate, currentProvider: initialProvider }: TransactionListProps) {
   const pathname = usePathname()
-  const params = useSearchParams()
   const dateRef = useRef<HTMLInputElement>(null)
+  const requestRef = useRef<AbortController | null>(null)
+  const [transactions, setTransactions] = useState(initialTransactions)
+  const [currentDate, setCurrentDate] = useState(initialDate)
+  const [currentProvider, setCurrentProvider] = useState(initialProvider)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const update = useCallback(
-    (key: string, value: string) => {
-      const next = new URLSearchParams(params.toString())
-      next.set(key, value)
-      router.push(`${pathname}?${next.toString()}`, { scroll: false })
-    },
-    [params, pathname, router],
-  )
+  const update = useCallback(async (key: 'date' | 'provider', value: string) => {
+    const nextDate = key === 'date' ? value : currentDate
+    const nextProvider = key === 'provider' ? value : currentProvider
+    if (nextDate === currentDate && nextProvider === currentProvider) return
+
+    setCurrentDate(nextDate)
+    setCurrentProvider(nextProvider)
+    setLoading(true)
+    setError(null)
+
+    const params = new URLSearchParams(window.location.search)
+    params.set('date', nextDate)
+    params.set('provider', nextProvider)
+    // Keep the URL shareable without triggering a Next.js server navigation.
+    window.history.replaceState(null, '', `${pathname}?${params.toString()}`)
+
+    requestRef.current?.abort()
+    const controller = new AbortController()
+    requestRef.current = controller
+    try {
+      const response = await fetch(
+        `/api/history?date=${encodeURIComponent(nextDate)}&provider=${encodeURIComponent(nextProvider)}`,
+        { signal: controller.signal, cache: 'no-store' },
+      )
+      if (!response.ok) throw new Error('Could not load transactions for this selection.')
+      const result = await response.json() as { transactions: Transaction[] }
+      if (!controller.signal.aborted) setTransactions(result.transactions)
+    } catch (cause) {
+      if (cause instanceof Error && cause.name !== 'AbortError') setError(cause.message)
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
+    }
+  }, [currentDate, currentProvider, pathname])
 
   const today = new Date().toISOString().split('T')[0]
   const isToday = currentDate >= today
@@ -42,7 +71,7 @@ export function TransactionList({ transactions, providers, currentDate, currentP
   const step = (delta: number) => {
     const d = new Date(currentDate + 'T12:00:00Z')
     d.setUTCDate(d.getUTCDate() + delta)
-    update('date', d.toISOString().split('T')[0])
+    void update('date', d.toISOString().split('T')[0])
   }
 
   const dateLabel =
@@ -54,7 +83,7 @@ export function TransactionList({ transactions, providers, currentDate, currentP
     })
 
   return (
-    <div>
+    <div aria-busy={loading}>
       {/* Date stepper */}
       <div className="mt-6 flex items-center gap-1">
         <button
@@ -72,7 +101,7 @@ export function TransactionList({ transactions, providers, currentDate, currentP
             type="date"
             value={currentDate}
             max={today}
-            onChange={e => e.target.value && update('date', e.target.value)}
+            onChange={e => e.target.value && void update('date', e.target.value)}
             onClick={() => dateRef.current?.showPicker?.()}
             aria-label="Pick a date"
             className="absolute inset-0 cursor-pointer opacity-0"
@@ -95,7 +124,7 @@ export function TransactionList({ transactions, providers, currentDate, currentP
           return (
             <button
               key={p.name}
-              onClick={() => update('provider', p.name)}
+              onClick={() => void update('provider', p.name)}
               aria-pressed={on}
               className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                 on ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:text-foreground'
@@ -113,9 +142,12 @@ export function TransactionList({ transactions, providers, currentDate, currentP
         <p className="text-sm text-muted-foreground">
           {transactions.length} transaction{transactions.length === 1 ? '' : 's'}
           {transactions.length === 100 && ' (latest 100)'}
+          {loading && <span className="ml-2 text-primary">Updating…</span>}
         </p>
         <p className="tabular font-mono text-base font-semibold text-primary">{naira(totalProfit)} profit</p>
       </div>
+
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
 
       {transactions.length === 0 ? (
         <div className="py-16 text-center">
@@ -125,7 +157,7 @@ export function TransactionList({ transactions, providers, currentDate, currentP
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className={`divide-y divide-border transition-opacity duration-150 ${loading ? 'opacity-60' : ''}`}>
           {transactions.map(tx => {
             const profit = Number(tx.profit)
             const p = meta.get(tx.provider.toLowerCase())

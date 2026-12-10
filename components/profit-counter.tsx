@@ -5,7 +5,7 @@ import { naira } from '@/lib/format'
 
 export function ProfitCounter({ value, duration = 700 }: { value: number; duration?: number }) {
   const [display, setDisplay] = useState(value)
-  const fromRef = useRef(0)
+  const fromRef = useRef(value)
   const frameRef = useRef<number | null>(null)
 
   useEffect(() => {
