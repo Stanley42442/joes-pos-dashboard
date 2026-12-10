@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 
 export async function POST(request: Request) {
+  const { role } = await requireUser()
   const backendUrl = process.env.BACKEND_URL
   if (!backendUrl) {
     return NextResponse.json(
@@ -20,6 +22,12 @@ export async function POST(request: Request) {
     if (json.force     === true) force     = true
     if (json.debugHtml === true) debugHtml = true
   } catch { /* no body — normal sync */ }
+
+  // Workers may run a normal manual email analysis only. Backfills, force reprocessing,
+  // and raw HTML debugging are owner-only because they can alter ingestion state.
+  if (role === 'worker' && (force || debugHtml || sinceDate)) {
+    return NextResponse.json({ error: 'Only the owner can run backfills or force reprocessing.' }, { status: 403 })
+  }
 
   // Validate: force requires sinceDate (backend enforces this too, but fail fast)
   if (force && !sinceDate) {
