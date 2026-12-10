@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     {
       headers: {
         // Cache for 30 s — home page revalidates on the same cadence
-        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+        'Cache-Control': 'private, no-store',
       },
     }
   )
