@@ -2,7 +2,6 @@ export const revalidate = 30
 
 import { getTerminalSummaries } from '@/lib/data'
 import { formatNaira } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
 import { Monitor } from 'lucide-react'
 import type { TransactionType } from '@/lib/types'
 
