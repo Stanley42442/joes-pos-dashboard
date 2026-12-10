@@ -6,7 +6,7 @@ import { RefreshCw, XCircle, ChevronDown, ChevronUp, AlertTriangle } from 'lucid
 
 type State = 'idle' | 'loading' | 'triggered' | 'error'
 
-export function SyncButton() {
+export function SyncButton({ role = 'owner' }: { role?: 'owner' | 'worker' }) {
   const [state,     setState]     = useState<State>('idle')
   const [errorMsg,  setErrorMsg]  = useState<string | null>(null)
   const [expanded,  setExpanded]  = useState(false)
@@ -116,8 +116,8 @@ export function SyncButton() {
           {mainLabel}
         </button>
 
-        {/* Expand options */}
-        <button
+        {/* Owner-only backfill and force-reprocess options */}
+        {role === 'owner' && <button
           onClick={() => !disabled && setExpanded(v => !v)}
           disabled={disabled}
           aria-label="Sync options"
@@ -125,11 +125,11 @@ export function SyncButton() {
           style={chevStyle}
         >
           {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-        </button>
+        </button>}
       </div>
 
       {/* ── Options panel ─────────────────────────────────────────────── */}
-      {expanded && (
+      {role === 'owner' && expanded && (
         <div
           style={{
             position:     'absolute',
