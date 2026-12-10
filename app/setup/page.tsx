@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createInitialOwner, resendOwnerConfirmation } from './actions'
 import { SetupSubmitButton } from '@/components/setup-submit-button'
+import { getOwnerSetupStatus } from '@/lib/owner-setup'
 
 export const metadata = { title: "Initial owner setup | Joe's POS" }
 
@@ -21,8 +22,23 @@ const errors: Record<string, string> = {
 }
 
 export default async function SetupPage({ searchParams }: { searchParams: Promise<{ error?: string; sent?: string }> }) {
-  const { error, sent } = await searchParams
-  const existingAccount = error === 'pending' || error === 'rate' || error === 'ready'
+  const [{ error, sent }, ownerStatus] = await Promise.all([
+    searchParams,
+    getOwnerSetupStatus(),
+  ])
+
+  const statusError =
+    error === 'rate' ? 'rate' :
+    ownerStatus === 'pending' ? 'pending' :
+    ownerStatus === 'confirmed' ? 'ready' :
+    ownerStatus === 'lookup-error' ? 'lookup' :
+    ownerStatus === 'unavailable' ? 'config' :
+    error
+
+  const pendingConfirmation = statusError === 'pending' || statusError === 'rate'
+  const ownerConfirmed = statusError === 'ready'
+  const blockSignup = pendingConfirmation || ownerConfirmed || statusError === 'lookup' || statusError === 'config'
+
   return (
     <div className="min-h-[100svh] flex items-center justify-center px-5 py-10" style={{ background: 'var(--background)' }}>
       <div className="w-full max-w-[390px]">
@@ -37,24 +53,24 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           </div>
         ) : (
           <>
-            {error && (
+            {statusError && (
               <p role="alert" className="mt-5 text-xs rounded-lg px-3 py-2.5" style={{ color: 'var(--destructive)', background: 'rgba(239,68,68,.08)' }}>
-                {errors[error] ?? 'Setup failed.'}
+                {errors[statusError] ?? 'Setup failed.'}
               </p>
             )}
-            {existingAccount ? (
+            {pendingConfirmation ? (
               <div className="mt-4 rounded-xl p-5 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-                {error !== 'ready' && (
-                  <>
-                    <p className="text-sm font-semibold">Confirmation is still pending</p>
-                    <form action={resendOwnerConfirmation}>
-                      <SetupSubmitButton label="Resend confirmation email" pendingLabel="Requesting email..." />
-                    </form>
-                  </>
-                )}
+                <p className="text-sm font-semibold">Confirmation is still pending</p>
+                <form action={resendOwnerConfirmation}>
+                  <SetupSubmitButton label="Resend confirmation email" pendingLabel="Requesting email..." />
+                </form>
                 <Link className="inline-block text-sm underline" href="/login">Go to sign in</Link>
               </div>
-            ) : (
+            ) : ownerConfirmed ? (
+              <div className="mt-4 rounded-xl p-5" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+                <Link className="text-sm underline" href="/login">Sign in as Owner / Admin</Link>
+              </div>
+            ) : blockSignup ? null : (
               <form action={createInitialOwner} className="mt-6 rounded-xl p-5 space-y-4" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 <div>
                   <label htmlFor="email" className="block text-xs font-medium mb-1.5">Owner email</label>
