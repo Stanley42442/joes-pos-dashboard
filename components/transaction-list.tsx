@@ -19,12 +19,13 @@ const TYPE_COLOURS: Record<TransactionType, string> = {
   UNKNOWN:     '#6B7280',
 }
 
-const PROVIDER_OPTIONS = ['all', 'moniepoint', 'opay', 'palmpay']
+const PROVIDER_OPTIONS = ['all', 'moniepoint', 'opay', 'palmpay', 'fairmoney']
 const PROVIDER_LABELS: Record<string, string> = {
   all:        'All',
   moniepoint: 'Moniepoint',
   opay:       'OPay',
   palmpay:    'PalmPay',
+  fairmoney:  'FairMoney',
 }
 
 function formatTime(iso: string) {
