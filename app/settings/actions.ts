@@ -175,3 +175,53 @@ export async function inviteWorker(formData: FormData) {
   refresh()
   redirect('/settings?worker=invited#team')
 }
+
+// Generates a one-time recovery URL without sending email. The action is
+// callable only by an authenticated Owner and only for an account assigned
+// the worker role.
+export async function generateWorkerRecoveryLink(formData: FormData): Promise<{ url?: string; error?: string }> {
+  await requireOwner()
+  const email = String(formData.get('worker_email') ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid worker email address.' }
+  if (email === OWNER_EMAIL) return { error: 'The Owner account cannot use worker setup.' }
+
+  const siteUrl = getPublicSiteUrl()
+  if (!siteUrl) return { error: 'The public dashboard URL is not configured.' }
+
+  const admin = getSupabaseClient({ requestPath: '/settings' })
+  const { data: userPage, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
+  if (listError) {
+    console.error('[worker-recovery] Could not list users', { status: listError.status, message: listError.message })
+    return { error: 'Could not look up the worker account.' }
+  }
+
+  const worker = userPage.users.find((candidate) => candidate.email?.toLowerCase() === email)
+  if (!worker) return { error: 'No Auth account exists for that email address.' }
+
+  const { data: roleRow, error: roleError } = await admin
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', worker.id)
+    .maybeSingle()
+
+  if (roleError || roleRow?.role !== 'worker') return { error: 'That account is not assigned the Worker role.' }
+  if (!worker.email_confirmed_at) return { error: 'The worker email is not confirmed yet.' }
+
+  const { data, error } = await admin.auth.admin.generateLink({
+    type: 'recovery',
+    email,
+    options: { redirectTo: new URL('/auth/callback', siteUrl).toString() },
+  })
+  const tokenHash = data?.properties?.hashed_token
+  if (error || !tokenHash) {
+    console.error('[worker-recovery] Link generation failed', { status: error?.status, message: error?.message })
+    return { error: 'Supabase could not generate a recovery link. Try again.' }
+  }
+
+  // Use the token hash directly so the callback can establish a server-side
+  // session; this avoids relying on a URL fragment that the server cannot read.
+  const recoveryUrl = new URL('/auth/callback', siteUrl)
+  recoveryUrl.searchParams.set('token_hash', tokenHash)
+  recoveryUrl.searchParams.set('type', 'recovery')
+  return { url: recoveryUrl.toString() }
+}

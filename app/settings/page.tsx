@@ -14,6 +14,7 @@ import {
 import { signOut } from '@/app/logout/actions'
 import { SubmitButton } from '@/components/submit-button'
 import { AddProviderForm } from './add-provider-form'
+import { WorkerRecoveryLink } from './worker-recovery-link'
 import { inviteWorker, saveTransferCharges, toggleProviderActive, updateRunHour } from './actions'
 
 const INVITE_MESSAGES: Record<string, { tone: 'ok' | 'error'; text: string }> = {
@@ -116,6 +117,7 @@ export default async function SettingsPage({
             {invite.text}
           </p>
         )}
+        <WorkerRecoveryLink defaultEmail="gillespiebenjamin8@gmail.com" />
       </Section>
 
       {/* Government charges */}
