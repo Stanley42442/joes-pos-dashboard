@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getAuthRequestHeaders, getPublicSiteUrl } from '@/lib/public-site-url'
+import { getSupabaseClient } from '@/lib/supabase-server'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
@@ -24,8 +25,19 @@ export async function GET(request: Request) {
     },
   })
 
-  const { error } = await supabase.auth.exchangeCodeForSession(code)
-  if (error) return NextResponse.redirect(new URL('/login?error=confirmation', origin))
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+  if (error || !data.user) return NextResponse.redirect(new URL('/login?error=confirmation', origin))
+
+  // Invitations establish a session first; workers choose their own password next.
+  const { data: roleRow } = await getSupabaseClient({ requestPath: '/auth/callback' })
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', data.user.id)
+    .maybeSingle()
+
+  if (roleRow?.role === 'worker' && data.user.app_metadata?.worker_setup_completed !== true) {
+    return NextResponse.redirect(new URL('/setup/worker', origin))
+  }
 
   return NextResponse.redirect(new URL(next.startsWith('/') ? next : '/', origin))
 }

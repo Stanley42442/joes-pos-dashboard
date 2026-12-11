@@ -24,16 +24,18 @@ export async function proxy(request: NextRequest) {
   })
 
   const { data: { user } } = await supabase.auth.getUser()
-  const isLogin = request.nextUrl.pathname === '/login'
-  const isSetup = request.nextUrl.pathname === '/setup'
-  const isAuthCallback = request.nextUrl.pathname === '/auth/callback'
+  const pathname = request.nextUrl.pathname
+  const isLogin = pathname === '/login'
+  const isOwnerSetup = pathname === '/setup'
+  const isWorkerSetup = pathname === '/setup/worker'
+  const isAuthCallback = pathname === '/auth/callback'
 
   if (!user) {
-    if (isLogin || isSetup || isAuthCallback) return response
-    if (request.nextUrl.pathname.startsWith('/api/')) {
+    if (isLogin || isOwnerSetup || isWorkerSetup || isAuthCallback) return response
+    if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
     }
-    loginUrl.searchParams.set('next', request.nextUrl.pathname)
+    loginUrl.searchParams.set('next', pathname)
     return NextResponse.redirect(loginUrl)
   }
 
@@ -41,16 +43,23 @@ export async function proxy(request: NextRequest) {
     .from('user_roles').select('role').eq('user_id', user.id).maybeSingle()
 
   if (!roleRow || !['owner', 'worker'].includes(roleRow.role)) {
-    if (request.nextUrl.pathname.startsWith('/api/')) {
+    if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'No POS role is assigned to this account.' }, { status: 403 })
     }
-    if (isLogin || isSetup) return response
+    if (isLogin || isOwnerSetup || isWorkerSetup) return response
     loginUrl.searchParams.set('error', 'role')
     return NextResponse.redirect(loginUrl)
   }
 
-  if (isLogin || isSetup || isAuthCallback) return NextResponse.redirect(new URL('/', request.url))
-  if (roleRow.role === 'worker' && request.nextUrl.pathname.startsWith('/settings')) {
+  if (roleRow.role === 'worker' && user.app_metadata?.worker_setup_completed !== true) {
+    if (!isWorkerSetup && !isAuthCallback) return NextResponse.redirect(new URL('/setup/worker', request.url))
+    if (isLogin || isOwnerSetup) return NextResponse.redirect(new URL('/setup/worker', request.url))
+    return response
+  }
+
+  if (isWorkerSetup) return NextResponse.redirect(new URL('/', request.url))
+  if (isLogin || isOwnerSetup || isAuthCallback) return NextResponse.redirect(new URL('/', request.url))
+  if (roleRow.role === 'worker' && pathname.startsWith('/settings')) {
     return NextResponse.redirect(new URL('/', request.url))
   }
   return response
