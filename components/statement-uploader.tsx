@@ -351,7 +351,7 @@ export function StatementUploader() {
         {mode === 'file' && (
           <div className="flex flex-col gap-3">
             <p className="text-xs" style={{ color: 'var(--muted-foreground)', lineHeight: 1.6 }}>
-              Upload an OPay account statement directly. The system will extract all
+              Upload an OPay or FairMoney account statement directly. The system will extract all
               transactions and add them to your records. Supports PDF and Excel (.xlsx).
             </p>
 
