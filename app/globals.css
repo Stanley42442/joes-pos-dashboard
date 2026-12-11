@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * JOE'S POS — "Night ledger"
+ * Ink surfaces, one amber accent reserved for money that is yours,
+ * monospaced tabular figures so naira columns line up like a ledger.
+ */
+
+/* ── DARK (default) ──────────────────────────────────────────────── */
+:root {
+  --background:             #0E0F11;
+  --card:                   #16181B;
+  --secondary:              #1E2125;
+  --muted:                  #1E2125;
+  --foreground:             #ECEAE4;
+  --card-foreground:        #ECEAE4;
+  --popover:                #16181B;
+  --popover-foreground:     #ECEAE4;
+  --secondary-foreground:   #ECEAE4;
+  --muted-foreground:       #8F939A;
+  --primary:                #E3A443;
+  --primary-foreground:     #1A1205;
+  --primary-dim:            rgba(227, 164, 67, 0.12);
+  --primary-border:         rgba(227, 164, 67, 0.24);
+  --accent:                 #E3A443;
+  --accent-foreground:      #1A1205;
+  --destructive:            #F2665F;
+  --destructive-foreground: #ECEAE4;
+  --destructive-dim:        rgba(242, 102, 95, 0.10);
+  --success:                #4CC38A;
+  --success-dim:            rgba(76, 195, 138, 0.10);
+  --border:                 #262A2F;
+  --input:                  #262A2F;
+  --ring:                   #E3A443;
+  --radius:                 0.875rem;
+}
+
+/* ── LIGHT ───────────────────────────────────────────────────────── */
+.light {
+  --background:             #F5F2EC;
+  --card:                   #FFFFFF;
+  --secondary:              #ECE7DF;
+  --muted:                  #ECE7DF;
+  --foreground:             #17150F;
+  --card-foreground:        #17150F;
+  --popover:                #FFFFFF;
+  --popover-foreground:     #17150F;
+  --secondary-foreground:   #17150F;
+  --muted-foreground:       #6A6458;
+  --primary:                #9C5B07;
+  --primary-foreground:     #FFFFFF;
+  --primary-dim:            rgba(156, 91, 7, 0.09);
+  --primary-border:         rgba(156, 91, 7, 0.22);
+  --accent:                 #9C5B07;
+  --accent-foreground:      #FFFFFF;
+  --destructive:            #C2362F;
+  --destructive-foreground: #FFFFFF;
+  --destructive-dim:        rgba(194, 54, 47, 0.08);
+  --success:                #157A3C;
+  --success-dim:            rgba(21, 122, 60, 0.08);
+  --border:                 #E0DAD0;
+  --input:                  #E0DAD0;
+  --ring:                   #9C5B07;
+}
+
+@theme inline {
+  --color-background:           var(--background);
+  --color-foreground:           var(--foreground);
+  --color-card:                 var(--card);
+  --color-card-foreground:      var(--card-foreground);
+  --color-popover:              var(--popover);
+  --color-popover-foreground:   var(--popover-foreground);
+  --color-primary:              var(--primary);
+  --color-primary-foreground:   var(--primary-foreground);
+  --color-primary-soft:         var(--primary-dim);
+  --color-secondary:            var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted:                var(--muted);
+  --color-muted-foreground:     var(--muted-foreground);
+  --color-accent:               var(--accent);
+  --color-accent-foreground:    var(--accent-foreground);
+  --color-destructive:          var(--destructive);
+  --color-destructive-soft:     var(--destructive-dim);
+  --color-success:              var(--success);
+  --color-success-soft:         var(--success-dim);
+  --color-border:               var(--border);
+  --color-input:                var(--input);
+  --color-ring:                 var(--ring);
+  --font-sans:                  var(--font-geist-sans);
+  --font-mono:                  var(--font-geist-mono);
+  --radius-sm:                  calc(var(--radius) - 6px);
+  --radius-md:                  calc(var(--radius) - 4px);
+  --radius-lg:                  var(--radius);
+  --radius-xl:                  calc(var(--radius) + 4px);
+  --ease-out-strong:            cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ── Base ────────────────────────────────────────────────────────── */
+* {
+  border-color: var(--border);
+  outline-color: color-mix(in srgb, var(--ring) 50%, transparent);
+}
+
+html { background-color: var(--background); }
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures for every number column */
+.tabular, .tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <details> used for expandable rows */
+details summary::-webkit-details-marker { display: none; }
+details summary { list-style: none; }
+details[open] .details-chevron { transform: rotate(180deg); }
+.details-chevron { transition: transform 200ms var(--ease-out-strong); }
+
+/* Hide number spinners — the inputs carry their own ₦ / % affixes */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type='number'] { -moz-appearance: textfield; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Space under content for the fixed tab bar */
+.pb-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+
+/* Press feedback */
+.press { transition: transform 120ms var(--ease-out-strong), opacity 120ms var(--ease-out-strong); }
+.press:active { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
