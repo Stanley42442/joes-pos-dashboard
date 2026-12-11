@@ -5,7 +5,7 @@ export type TransactionType =
 
 export type Provider = 'moniepoint' | 'opay' | 'palmpay'
 
-export type PipelineStatus = 'success' | 'failed' | 'timeout' | 'skipped'
+export type PipelineStatus = 'ok' | 'success' | 'failed' | 'timeout' | 'skipped'
 
 export interface DailyProfitRow {
   transaction_date: string
