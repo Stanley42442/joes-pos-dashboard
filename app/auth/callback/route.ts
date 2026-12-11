@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getAuthRequestHeaders, getPublicSiteUrl } from '@/lib/public-site-url'
+import { safeRedirectUrl } from '@/lib/safe-redirect'
 import { getSupabaseClient } from '@/lib/supabase-server'
 
 export async function GET(request: Request) {
@@ -57,5 +58,5 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/setup/worker', origin))
   }
 
-  return NextResponse.redirect(new URL(next.startsWith('/') ? next : '/', origin))
+  return NextResponse.redirect(safeRedirectUrl(next, origin))
 }
