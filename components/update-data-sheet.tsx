@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Check, ChevronDown, Download, FileUp, Mail, RefreshCw, X } from 'lucide-react'
 import type { PipelineRun } from '@/lib/types'
+import { isSuccessfulPipelineStatus } from '@/lib/pipeline-status'
 import { watTime } from '@/lib/format'
 
 type Stage = 'idle' | 'busy' | 'done' | 'error'
@@ -110,7 +111,7 @@ export function UpdateDataSheet({
     }
   }
 
-  const ok = lastRun?.status === 'success'
+  const ok = isSuccessfulPipelineStatus(lastRun?.status)
 
   return (
     <>
